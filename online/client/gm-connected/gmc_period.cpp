@@ -29,6 +29,7 @@
 #include <rex/types.h>
 
 #include "generated/default/nhllegacy_init.h"
+#include "offline/lcm/lcm.h"
 #include "online/client/gm-connected/gmc_period.h"
 #include "shared/runtime/guest_memory.h"
 
@@ -325,6 +326,14 @@ REX_EXTERN(__imp__sub_8296B2A8);
 extern "C" REX_FUNC(sub_8296B2A8) {
   constexpr char kPrefix[] = "TXT_RS_PERIOD_";
   const uint32_t out = ctx.r4.u32, key = ctx.r5.u32, size = ctx.r6.u32;
+  // The texts of the menu rows a mod's features add or change (offline/lcm).
+  if (const char* text = out && key && size ? nhl::lcm::Text(reinterpret_cast<const char*>(base + key)) : nullptr) {
+    const size_t n = std::min<size_t>(std::strlen(text), size - 1);
+    std::memcpy(base + out, text, n);
+    base[out + n] = 0;
+    ctx.r3.u64 = 1;
+    return;
+  }
   __imp__sub_8296B2A8(ctx, base);
   if (ctx.r3.u8 || !out || !key || !size || std::strncmp(reinterpret_cast<const char*>(base + key), kPrefix, sizeof kPrefix - 1))
     return;

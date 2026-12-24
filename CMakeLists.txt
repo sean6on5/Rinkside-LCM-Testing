@@ -189,6 +189,9 @@ if(NHLLEGACY_VULKAN_BACKEND)
     # rules play offline only. overtime.cpp's penalty wrappers call two of them (pwhl_sub_*).
     # Saves from before it are converted at boot with the update's converter (offline/pwhl/save_convert.h).
     target_sources(nhllegacy PRIVATE offline/pwhl/pwhl_patched.gen.cpp)
+    # Legacy Classic Mod features: the changed game functions (tools/codegen/lcm_gen.py,
+    # documentation/game/legacy-classic.md); the game's own values while no mod is on.
+    target_sources(nhllegacy PRIVATE offline/lcm/lcm_patched.gen.cpp)
     # Helmets/gloves: equipment composites read their own resolve, not the last player's.
     target_sources(nhllegacy PRIVATE shared/media/composite_readback.cpp)
     # Dev aid: hardware write watchpoints on guest memory (NHL_WATCH).

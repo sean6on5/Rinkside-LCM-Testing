@@ -332,6 +332,8 @@ See [../online/client-online.md](../online/client-online.md) and [../online/spec
 | `NHL_VP6_LAST_OPEN_HOST` | Set internally (`SetEnvironmentVariableA`) to the host path of the last `.vp6` the guest opened | `shared/filesystem/loose_tree_device.cpp`, `shared/media/vp6_bridge.cpp` |
 | `NHL_VP6_LAST_OPEN` | Set internally: guest path of the last opened movie; consumed by the movie-setup hook (`sub_8277ABB8`) | `shared/media/vp6_bridge.cpp`, `shared/media/vp6_bridge.h` |
 | `NHL_VP6_IDCT`, `NHL_VP6_RECON`, `NHL_VP6_PUB`, `NHL_VP6_PUB2`, `NHL_VP6_TESTPAT`, `NHL_VP6_CHUNK`, `NHL_VP6_RGBA`, `NHL_VP6_TRAP` | VP6 codec RE taps (hex address values for `RGBA` and `TRAP`); see the diag_hooks section of [probes-and-diagnostics.md](probes-and-diagnostics.md). `NHL_VP6_TAP` is only mentioned in a comment as an SDK-side log, not read in `offline/`, `online/client/` and `shared/` | `shared/media/vp6_hooks.cpp` |
+| `NHL_BROADCAST_THEME` | A mod's broadcast theme for every match, `off` for none (default `auto`: by the home team, [legacy-classic.md](legacy-classic.md)) | `offline/lcm/lcm.cpp` |
+| `NHL_EQUIPMENT_RULES`, `NHL_LEAGUE_ICE` | `1`: the game's gear and ice rules by league also with mods on | `offline/lcm/lcm.cpp` |
 | `NHL_LOG_ASSET_OPENS` | Any: log every loose asset the guest opens (`[asset-open] path (bytes)`) | `shared/filesystem/loose_tree_device.cpp` |
 | `NHL_TRACE_STICK_OPEN` | Any: capture host stack at `stickN.big` opens to `stick_caller_trace.txt` | `shared/filesystem/loose_tree_device.cpp`, `shared/diagnostics/stick_caller_trace.h` |
 | `NHL_TRACE_TEXLIB_OPEN` | Any: capture host stack at `texlib_N.rx2` opens to `texlib_caller_trace.txt` | `shared/filesystem/loose_tree_device.cpp` |

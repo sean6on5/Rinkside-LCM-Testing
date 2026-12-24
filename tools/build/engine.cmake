@@ -56,6 +56,10 @@ list(APPEND RINKSIDE_GAME_SOURCES
     offline/franchise/bagm32.cpp
     offline/franchise/fantasy_draft_check.cpp
 
+    offline/lcm/commentary.cpp
+    offline/lcm/lcm.cpp
+    offline/lcm/look.cpp
+
     offline/pwhl/jailbreak.cpp
     offline/pwhl/pwhl.cpp
 

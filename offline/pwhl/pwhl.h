@@ -11,6 +11,8 @@
 
 #include <cstdint>
 
+#include "offline/lcm/lcm.h"  // the scorebug's refresh is changed for both
+
 struct PPCContext;
 
 namespace nhl::pwhl {

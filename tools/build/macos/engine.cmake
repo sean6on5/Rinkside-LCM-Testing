@@ -1,15 +1,16 @@
 # The Metal SDK needs its own generated functions and host adapters.
 target_sources(nhllegacy PRIVATE ${RINKSIDE_CORE_SOURCES} ${RINKSIDE_GAME_SOURCES})
-foreach(patch IN ITEMS pwhl guard)
+foreach(patch IN ITEMS pwhl lcm guard)
     if(patch STREQUAL "guard")
         set(script guard_patch)
     else()
-        set(script pwhl)
+        set(script ${patch})
     endif()
     set(output "${CMAKE_CURRENT_BINARY_DIR}/${patch}_patched.gen.cpp")
     add_custom_command(OUTPUT "${output}"
         COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/codegen/${script}_gen.py" --out "${output}"
         DEPENDS tools/codegen/${script}_gen.py tools/codegen/${script}_sites.py tools/codegen/gmc32_gen.py
+                tools/codegen/pwhl_gen.py tools/codegen/pwhl_sites.py
                 ${recomp_units} VERBATIM)
     target_sources(nhllegacy PRIVATE "${output}")
 endforeach()
@@ -49,6 +50,7 @@ target_compile_definitions(opus PRIVATE OPUS_ARM_MAY_HAVE_NEON OPUS_ARM_MAY_HAVE
 # Check the inventory at configure time. Never silently compile a new file
 # from a glob. The two shipping targets should select it in engine.cmake.
 set(classified
+    offline/lcm/lcm_patched.gen.cpp
     offline/pwhl/pwhl_patched.gen.cpp
     online/client/gm-connected/gmc32_patched.gen.cpp
     shared/gameplay/goalie_interference.gen.cpp

@@ -1,0 +1,231 @@
+diff --git a/include/rex/graphics/command_processor.h b/include/rex/graphics/command_processor.h
+index 6998a45..892c4d1 100644
+--- a/include/rex/graphics/command_processor.h
++++ b/include/rex/graphics/command_processor.h
+@@ -80,6 +80,10 @@ class CommandProcessor {
+     kNone,
+     kFxaa,
+     kFxaaExtreme,
++    // The picture of an older TV, in place of FXAA (Vulkan only, others show it plain).
++    kTv70s,
++    kTv80s,
++    kTv00s,
+   };
+ 
+   CommandProcessor(GraphicsSystem* graphics_system, system::KernelState* kernel_state);
+diff --git a/include/rex/graphics/vulkan/command_processor.h b/include/rex/graphics/vulkan/command_processor.h
+index e0018d5..73c77ad 100644
+--- a/include/rex/graphics/vulkan/command_processor.h
++++ b/include/rex/graphics/vulkan/command_processor.h
+@@ -397,6 +397,7 @@ class VulkanCommandProcessor : public CommandProcessor {
+   struct SwapFxaaConstants {
+     uint32_t size[2];
+     float size_inv[2];
++    uint32_t frame;  // the TV pictures' noise
+   };
+ 
+   // Framebuffer for the current presenter's guest output image revision, and
+@@ -703,6 +704,7 @@ class VulkanCommandProcessor : public CommandProcessor {
+   VkPipeline swap_apply_gamma_compute_pwl_fxaa_luma_rb_swap_pipeline_ = VK_NULL_HANDLE;
+   VkPipeline swap_fxaa_pipeline_ = VK_NULL_HANDLE;
+   VkPipeline swap_fxaa_extreme_pipeline_ = VK_NULL_HANDLE;
++  std::array<VkPipeline, 3> swap_tv_pipelines_{};  // SwapPostEffect::kTv70s on
+   VkPipelineLayout resolve_downscale_pipeline_layout_ = VK_NULL_HANDLE;
+   VkPipeline resolve_downscale_pipeline_ = VK_NULL_HANDLE;
+   VkBuffer resolve_downscale_buffer_ = VK_NULL_HANDLE;
+diff --git a/src/graphics/vulkan/command_processor.cpp b/src/graphics/vulkan/command_processor.cpp
+index 4c96f98..780c62e 100644
+--- a/src/graphics/vulkan/command_processor.cpp
++++ b/src/graphics/vulkan/command_processor.cpp
+@@ -535,6 +535,128 @@ void main() {
+ )";
+ }
+ 
++// The finished picture as a TV of its time shows it: 0 the 70s and earlier, 1 the 80s and 90s, 2 the
++// 00s. The picture is filtered down to about standard definition; the scan lines and the pixel grid on
++// top are whole numbers of its pixels, so they stay even.
++std::string GetSwapTvComputeSource(uint32_t tv) {
++  return "#version 450\n#define TV " + std::to_string(tv) + R"(
++layout(local_size_x = 16, local_size_y = 8, local_size_z = 1) in;
++
++layout(push_constant) uniform XeTvConstants {
++  uvec2 xe_tv_size;
++  vec2 xe_tv_size_inv;
++  uint xe_tv_frame;
++};
++
++layout(set = 0, binding = 0) uniform sampler2D xe_tv_source;
++layout(set = 1, binding = 0, rgb10_a2) writeonly uniform image2D xe_tv_dest;
++
++const vec3 kLuma = vec3(0.299, 0.587, 0.114);
++
++vec3 Source(vec2 uv) { return textureLod(xe_tv_source, uv, 0.0).rgb; }
++float Saturate(float x) { return clamp(x, 0.0, 1.0); }
++
++// One column of an RGB triad brighter, the others darker; averages to 1.
++vec3 Stripes(float x, float n, float k) {
++  float i = floor(mod(x, n) * 3.0 / n);
++  return vec3(1.0) +
++         k * (i < 0.5 ? vec3(2.0, -1.0, -1.0) : i < 1.5 ? vec3(-1.0, 2.0, -1.0) : vec3(-1.0, -1.0, 2.0));
++}
++
++#if TV != 2
++#if TV == 0  // soft, faded, noisy
++const float kSaturation = 0.62, kLumaWidth = 1.10, kChromaWidth = 3.6, kScan = 0.30, kMask = 0.10;
++const float kNoise = 0.055, kVignette = 0.30, kCurve = 0.016, kGlow = 0.10, kLift = 0.045;
++const vec3 kTint = vec3(1.045, 1.0, 0.90);
++#else  // full color that bleeds sideways
++const float kSaturation = 1.08, kLumaWidth = 0.75, kChromaWidth = 2.8, kScan = 0.30, kMask = 0.12;
++const float kNoise = 0.022, kVignette = 0.18, kCurve = 0.010, kGlow = 0.08, kLift = 0.015;
++const vec3 kTint = vec3(1.0);
++#endif
++
++vec3 ToYiq(vec3 c) {
++  return vec3(dot(c, kLuma), dot(c, vec3(0.596, -0.274, -0.322)), dot(c, vec3(0.211, -0.523, 0.312)));
++}
++vec3 ToRgb(vec3 c) {
++  return vec3(dot(c, vec3(1.0, 0.956, 0.621)), dot(c, vec3(1.0, -0.272, -0.647)),
++              dot(c, vec3(1.0, -1.106, 1.703)));
++}
++float Hash(vec3 p) {
++  p = fract(p * 0.1031);
++  p += dot(p, p.yzx + 33.33);
++  return fract((p.x + p.y) * p.z);
++}
++
++vec3 Tv(vec2 pixel, vec2 uv, vec2 size) {
++  vec2 c = uv * 2.0 - 1.0;
++  // Bulging glass: the corners pull in, nothing at the edges is cut off.
++  vec2 w = c * (1.0 + kCurve * c.yx * c.yx) * 0.5 + 0.5;
++  vec2 edge = min(w, 1.0 - w) * size;
++  float inside = Saturate(min(edge.x, edge.y) + 0.5);
++  vec2 sd = vec2(1.0 / 720.0, 1.0 / 480.0);
++  // Brightness is sharper than color, as in an analog signal.
++  float y = 0.0, y_weight = 0.0, wide = 0.0, iq_weight = 0.0;
++  vec2 iq = vec2(0.0);
++  for (int i = -4; i <= 4; ++i) {
++    float a = float(i) * 0.5;
++    float g = exp(-0.5 * a * a / (kLumaWidth * kLumaWidth * 0.5));
++    y += g * dot(Source(w + vec2(a, (i & 1) != 0 ? 0.3 : -0.3) * sd), kLuma);
++    y_weight += g;
++    float h = exp(-0.5 * a * a);
++    vec3 q = ToYiq(Source(w + vec2(a * kChromaWidth + 1.0, (i & 1) != 0 ? 0.5 : -0.5) * sd));
++    iq += h * q.yz;
++    wide += h * q.x;
++    iq_weight += h;
++  }
++  y /= y_weight;
++  iq /= iq_weight;
++  wide /= iq_weight;
++  y += kGlow * wide * wide;
++  vec3 color = ToRgb(vec3(y, iq * kSaturation)) * kTint;
++  color = kLift + color * (1.0 - kLift);
++  color += kNoise * (Hash(vec3(floor(w * vec2(720.0, 480.0)), float(xe_tv_frame & 1023u))) - 0.5);
++  // About 240 scan lines, softer where the picture is bright, average brightness kept.
++  float n = max(3.0, round(size.y / 240.0));
++  float k = kScan * (1.0 - 0.55 * Saturate(dot(color, kLuma))) * Saturate((size.y - 360.0) / 360.0);
++  color *= 1.0 + k * cos((pixel.y + 0.5) / n * 6.2831853);
++  if (size.y >= 1000.0) color *= Stripes(pixel.x, max(3.0, round(size.y / 1080.0) * 3.0), kMask * 0.5);
++  color *= 1.0 - kVignette * dot(c, c) * dot(c, c) * 0.25;
++  return clamp(color, 0.0, 1.0) * inside;
++}
++#else  // an early flat panel: hard edges, cool, gray blacks, a visible pixel grid
++vec3 Tv(vec2 pixel, vec2 uv, vec2 size) {
++  float n = max(3.0, round(size.y / 480.0));
++  vec2 sd = vec2(1.0 / 960.0, 1.0 / 540.0);
++  // A little of the panel's own pixel size, the rest smooth, so small text stays readable.
++  vec2 at = mix(uv, (floor(pixel / n) + 0.5) * n / size, 0.35);
++  vec3 m = vec3(0.0), around = vec3(0.0);
++  for (int i = 0; i < 4; ++i) {
++    vec2 o = vec2((i & 1) != 0 ? 1.0 : -1.0, (i & 2) != 0 ? 1.0 : -1.0);
++    m += Source(at + o * 0.3 * sd) * 0.25;
++    around += Source(at + o * 1.5 * sd) * 0.25;
++  }
++  vec3 color = m + 0.45 * clamp(m - around, -0.25, 0.25);  // the edge enhancement of the time
++  color = mix(vec3(dot(color, kLuma)), color, 0.94) * vec3(0.955, 0.995, 1.05);
++  color = 0.05 + color * 0.93;
++  float gap = mod(pixel.y, n) > n - 1.5 ? 1.0 : 0.0;
++  float k = 0.13 * Saturate((size.y - 360.0) / 360.0);
++  color *= 1.0 + k / n - k * gap;
++  color *= Stripes(pixel.x, n, 0.035);
++  return clamp(color, 0.0, 1.0);
++}
++#endif
++
++void main() {
++  uvec2 pixel = gl_GlobalInvocationID.xy;
++  if (any(greaterThanEqual(pixel, xe_tv_size))) {
++    return;
++  }
++  vec2 uv = (vec2(pixel) + 0.5) * xe_tv_size_inv;
++  imageStore(xe_tv_dest, ivec2(pixel), vec4(Tv(vec2(pixel), uv, vec2(xe_tv_size)), 1.0));
++}
++)";
++}
++
+ const char* GetSwapApplyGammaTablePixelRbSwapSource() {
+   return R"(#version 450
+ layout(set = 0, binding = 0) uniform textureBuffer xe_apply_gamma_ramp;
+@@ -2093,6 +2215,21 @@ bool VulkanCommandProcessor::SetupContext() {
+     }
+   }
+ 
++  for (uint32_t tv = 0; tv < swap_tv_pipelines_.size(); ++tv) {
++    std::vector<uint32_t> spirv;
++    std::string error;
++    if (!CompileGlslToSpirv(VK_SHADER_STAGE_COMPUTE_BIT, GetSwapTvComputeSource(tv), spirv,
++                            error)) {
++      REXGPU_WARN("Failed to compile TV picture shader {} to SPIR-V: {}", tv, error);
++      continue;
++    }
++    swap_tv_pipelines_[tv] = ui::vulkan::util::CreateComputePipeline(
++        vulkan_device, swap_fxaa_pipeline_layout_, spirv.data(), sizeof(uint32_t) * spirv.size());
++    if (swap_tv_pipelines_[tv] == VK_NULL_HANDLE) {
++      REXGPU_WARN("Failed to create TV picture pipeline {}", tv);
++    }
++  }
++
+   VkPipelineLayoutCreateInfo resolve_downscale_layout_create_info = {};
+   resolve_downscale_layout_create_info.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+   VkDescriptorSetLayout resolve_downscale_set_layout =
+@@ -2187,6 +2324,9 @@ void VulkanCommandProcessor::ShutdownContext() {
+   }
+   DestroySwapFxaaSourceImage();
+ 
++  for (VkPipeline& swap_tv_pipeline : swap_tv_pipelines_) {
++    ui::vulkan::util::DestroyAndNullHandle(dfn.vkDestroyPipeline, device, swap_tv_pipeline);
++  }
+   ui::vulkan::util::DestroyAndNullHandle(dfn.vkDestroyPipeline, device,
+                                          swap_fxaa_extreme_pipeline_);
+   ui::vulkan::util::DestroyAndNullHandle(dfn.vkDestroyPipeline, device, swap_fxaa_pipeline_);
+@@ -2698,8 +2838,13 @@ void VulkanCommandProcessor::IssueSwap(uint32_t frontbuffer_ptr, uint32_t frontb
+         const VkDevice device = vulkan_device->device();
+ 
+         uint32_t swap_frame_index = uint32_t(frame_current_ % kMaxFramesInFlight);
++        // A TV picture takes FXAA's place in the pass, and is the plain picture if its shader is missing.
++        const size_t tv = size_t(swap_post_effect) - size_t(SwapPostEffect::kTv70s);
++        const VkPipeline swap_tv_pipeline =
++            tv < swap_tv_pipelines_.size() ? swap_tv_pipelines_[tv] : VK_NULL_HANDLE;
+         bool use_fxaa = swap_post_effect == SwapPostEffect::kFxaa ||
+-                        swap_post_effect == SwapPostEffect::kFxaaExtreme;
++                        swap_post_effect == SwapPostEffect::kFxaaExtreme ||
++                        swap_tv_pipeline != VK_NULL_HANDLE;
+ 
+         // This is according to D3D::InitializePresentationParameters from a
+         // game executable, which initializes the 256-entry table gamma ramp for
+@@ -3013,11 +3158,13 @@ void VulkanCommandProcessor::IssueSwap(uint32_t frontbuffer_ptr, uint32_t frontb
+                 nullptr);
+             SwapFxaaConstants swap_fxaa_constants = {
+                 {guest_output_width, guest_output_height},
+-                {1.0f / float(guest_output_width), 1.0f / float(guest_output_height)}};
++                {1.0f / float(guest_output_width), 1.0f / float(guest_output_height)},
++                uint32_t(frame_current_)};
+             deferred_command_buffer_.CmdVkPushConstants(
+                 swap_fxaa_pipeline_layout_, VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                 sizeof(swap_fxaa_constants), &swap_fxaa_constants);
+-            BindExternalComputePipeline(swap_post_effect == SwapPostEffect::kFxaaExtreme
++            BindExternalComputePipeline(swap_tv_pipeline != VK_NULL_HANDLE ? swap_tv_pipeline
++                                        : swap_post_effect == SwapPostEffect::kFxaaExtreme
+                                             ? swap_fxaa_extreme_pipeline_
+                                             : swap_fxaa_pipeline_);
+             deferred_command_buffer_.CmdVkDispatch(group_count_x, group_count_y, 1);

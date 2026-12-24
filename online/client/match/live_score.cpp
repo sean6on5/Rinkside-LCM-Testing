@@ -185,5 +185,10 @@ extern "C" REX_FUNC(sub_829B3D70) {
     }
     return s;
   };
-  nhl::live_score::OnScorebug({text(484, 8), text(182, 8), text(452, 8), text(118, 8), text(76, 32), text(68, 8)});
+  // A broadcast theme with shots has them after the score: "2|14" (nhl_lcm_scores, offline/lcm/lcm.cpp).
+  const auto score = [&](uint32_t offset) {
+    const std::string s = text(offset, 8);
+    return s.substr(0, s.find('|'));
+  };
+  nhl::live_score::OnScorebug({text(484, 8), score(182), text(452, 8), score(118), text(76, 32), text(68, 8)});
 }
