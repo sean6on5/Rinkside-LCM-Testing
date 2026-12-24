@@ -217,8 +217,12 @@ foreach ($h in Get-ChildItem (Join-Path $repo "tools\sdk\shaders-1_5x\generated"
 #     (prod crash on SDL's playback thread after an output device went away).
 $sdlDir = Join-Path $SdkDir "thirdparty\sdl3"
 foreach ($p in @((Join-Path $repo "tools\sdk\sdl3-audio-device-fixes.patch"))) {
+    # Not applied yet: git says so on stderr, which under Stop ends the script in Windows PowerShell 5.1.
+    $ErrorActionPreference = "Continue"
     git -C $sdlDir apply --reverse --check --ignore-whitespace $p 2>$null
-    if ($LASTEXITCODE -eq 0) { Write-Host "[sdk] SDL3: $(Split-Path -Leaf $p) already applied - OK"; continue }
+    $applied = $LASTEXITCODE -eq 0
+    $ErrorActionPreference = "Stop"
+    if ($applied) { Write-Host "[sdk] SDL3: $(Split-Path -Leaf $p) already applied - OK"; continue }
     git -C $sdlDir apply --ignore-whitespace $p
     if ($LASTEXITCODE -ne 0) { throw "[sdk] $(Split-Path -Leaf $p) does not apply to thirdparty\sdl3" }
     Write-Host "[sdk] SDL3: applied $(Split-Path -Leaf $p)"
