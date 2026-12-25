@@ -9,8 +9,9 @@ You need
 - a 64-bit Linux from 2022 or newer (glibc 2.35: Ubuntu 22.04, Fedora 36,
   current SteamOS and Bazzite) and a Vulkan graphics driver
 - Steam with any Proton installed (in Steam's library, search for "Proton"),
-  or wine. The game is a Windows program; the launcher runs it through the
-  newest Proton it finds. Settings > Running on Linux shows
+  or a recent wine with its 32-bit part (wine32 on Ubuntu and Debian), which
+  unpacks the game's files. The game is a Windows program; the launcher runs
+  it through the newest Proton it finds. Settings > Running on Linux shows
   which, and lets you pick another.
 - about 10 GB free
 

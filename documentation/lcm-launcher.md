@@ -63,6 +63,8 @@ game's prefix in `~/.local/share/LegacyClassic/prefix`.
    either system. The game build, its version and the rest of the payload come out of the Windows Setup, so package that first.
    The Visual C++ runtime is left out: Proton and wine bring their own.
 
+quickbms.exe is a 32-bit program, so a system wine needs its 32-bit part (`wine32`) to install the game; Proton has it.
+
 ## E2E
 
 `node tools/e2e/lcm_launcher_test.mjs launcher/target/release <run dir>` (Windows, needs rustc) packages two versions around a
