@@ -38,6 +38,12 @@ std::shared_ptr<const std::vector<uint8_t>> GmcIceLogo(const std::vector<uint8_t
 // the Zamboni.gg icon or RinkSide's emblem over its name.
 enum class IcePartner { kNone, kZamboni, kRinkSide };
 std::shared_ptr<const std::vector<uint8_t>> IcePartnerLogo(const std::vector<uint8_t> &rx2, IcePartner partner);
+// The game's own menus and overlays, without RinkSide's restyling and menu changes (the default). RinkSide's are on with
+// NHL_RINKSIDE_UI=1, for an online game (its screens need them), and in a scripted-pad test (the rigs walk its menus).
+bool OriginalUi();
+// With OriginalUi: `rel` (a _compiled-relative path) is a menu, overlay or transition file of the launcher's packs in
+// _mods, which the game's own is served instead of. Team art, rosters and a mod's files stay.
+bool PackUi(std::string_view rel);
 bool NativeMenuThemeEnabled();
 std::shared_ptr<const std::vector<uint8_t>> MenuLogo(std::string_view path,
                                                     const std::filesystem::path &host);

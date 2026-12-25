@@ -218,10 +218,14 @@ class LooseTreeEntry final : public fs::Entry {
       const auto dir = roots[i] / std::filesystem::path(path()).make_preferred();
       if (dir == host_) continue;
       auto& files = overlays[i].emplace();
+      const bool pack = i + 1 == roots.size();  // the launcher's packs in _mods come last
       std::error_code lec;
       for (const auto& oe : std::filesystem::directory_iterator(dir, lec)) {
         std::error_code rec;
-        if (oe.is_regular_file(rec)) files.emplace(Lower(Utf8(oe.path().filename())), oe);
+        if (!oe.is_regular_file(rec)) continue;
+        std::string leaf = Lower(Utf8(oe.path().filename()));
+        if (pack && nhl::branding::PackUi(path() + "\\" + leaf)) continue;
+        files.emplace(std::move(leaf), oe);
       }
     }
     for (const auto& de : std::filesystem::directory_iterator(host_, ec)) {

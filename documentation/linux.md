@@ -1,5 +1,7 @@
 # Linux and Steam Deck (Proton)
 
+This page describes RinkSide's own release. Legacy Classic's Linux version is in [lcm-launcher.md](lcm-launcher.md#linux).
+
 The shipped port is a **Windows executable** (`nhllegacy.exe`) built with a Vulkan
 backend (`win-amd64-vk-pgo`). On Linux it runs through **Steam + Proton**, not as a
 native ELF binary.

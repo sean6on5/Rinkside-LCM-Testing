@@ -9,9 +9,9 @@
 // The game loads the play-by-play speech module (sample index, event definitions, sentences) once, at boot
 // (sub_82D8BB40), and the context files at every match load (sub_82D8BCD0), all through one file loader:
 // sub_82D8D030(loader, entry) loads the file named at entry +0x1C and hands it over with sub_824AF1D8,
-// sub_82D6BE50(loader, data) frees it. Our hook on it hands the entry the chosen team's bytes in memory of our own,
-// so a bigger team never needs more of the game's audio heap. The swap removes the module and its files with the
-// game's own unloaders and runs the boot's loaders again.
+// sub_82D6BE50(loader, data) frees it. The boot runs as in the game; after that our hook hands the entry the chosen
+// team's bytes in memory of our own, so a bigger team never needs more of the game's audio heap. The swap
+// removes the module and its files with the game's own unloaders and runs the boot's loaders again.
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -80,7 +80,6 @@ constexpr uint32_t kModuleFiles[] = {0x820B8CD4, 0x820B8CBC, 0x820B8CA4, 0x820B8
 
 int g_team = 0;           // whose files are loaded
 bool g_pools = false;     // the stream pools exist (made by the first module definition)
-bool g_own_load = false;  // the game's own loader is running for us
 std::array<Bytes, std::size(kFiles)> g_stock;  // the game's own boot files, as they were before it used them
 
 struct Buffer {
@@ -329,29 +328,28 @@ REX_HOOK_RAW(sub_82D8BED0) {
 
 REX_EXTERN(__imp__sub_82D8D030);
 REX_HOOK_RAW(sub_82D8D030) {
-  const uint32_t loader = ctx.r3.u32, entry = ctx.r4.u32;
-  const int f = !g_own_load && On() ? FileAt(base, REX_LOAD_U32(entry + 0x1C)) : -1;
+  const uint32_t entry = ctx.r4.u32;
+  const int f = On() ? FileAt(base, REX_LOAD_U32(entry + 0x1C)) : -1;
   if (f < 0) return __imp__sub_82D8D030(ctx, base);
   Bytes bytes;
   if (g_team) {
     bytes = ReadTeamFile(g_team, kFiles[f].path);
     if (bytes.empty()) REXLOG_WARN("[commentary] {} of {} cannot be read, the game's own is used", kFiles[f].path, kTeams[g_team].name);
   } else if (kFiles[f].boot) {
-    if (g_stock[f].empty()) {  // the first load: the game's own way, and a copy of it for later
-      rex::CallFrame call(ctx);
-      call.ctx.r1.u32 -= 0x100;
-      g_own_load = true;
-      __imp__sub_82D8D030(call.ctx, base);
-      g_own_load = false;
-      const uint32_t data = call.ctx.r3.u32, size = REX_LOAD_U32(entry + 0x14);
-      if (!data || !size) {
-        ctx.r3.u64 = data;
-        return;
-      }
+    if (g_stock[f].empty()) {
+      // Boot: the game's own load, left alone, and a copy of it (before the game turns its offsets into addresses).
+      // Loading it, freeing it and handing over a buffer of ours instead stuck the title screen after START.
+      __imp__sub_82D8D030(ctx, base);
+      const uint32_t data = ctx.r3.u32, size = REX_LOAD_U32(entry + 0x14);
+      if (!data || !size) return;
       g_stock[f].assign(base + data, base + data + size);
-      call.ctx.r3.u64 = loader;
-      call.ctx.r4.u64 = data;
-      sub_82D6BE50(call.ctx, base);
+      if (size_t(f) == kModuleDefinition) {
+        g_pools = true;  // this one makes them; the game frees it itself once it is read
+      } else {
+        std::lock_guard lock(g_ours_mutex);
+        g_ours.insert(data);  // stays when a swap unloads it: something may still read it
+      }
+      return;
     }
     bytes = g_stock[f];
   }

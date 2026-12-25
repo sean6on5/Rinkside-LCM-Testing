@@ -1,12 +1,12 @@
-# Legacy Classic's launcher, Setup and installer on Windows: build, the E2E of the whole
-# way from Setup to an update (tools/e2e/lcm_launcher_test.mjs), and the three programs as an
-# artifact for tools/release/package_lcm.ps1. Never the game: that is built by hand and stays private.
+# Legacy Classic's launcher, Setup and installer on Windows and Linux: build, the E2E of the whole
+# way from Setup to an update (tools/e2e/lcm_launcher_test.mjs, lcm_launcher_linux_test.mjs), and the
+# three programs as artifacts for tools/release/package_lcm.ps1 and package_lcm_linux.py. Never the game: that is built by hand and stays private.
 name: Legacy Classic launcher
 
 on:
   push:
     branches: ["claude/**"]
-    paths: ["launcher/**", "tools/release/package_lcm.ps1", "tools/release/README.lcm.txt", "tools/e2e/lcm_launcher*", "tools/e2e/lcm_launcher/**", ".github/workflows/lcm-launcher.yml"]
+    paths: ["launcher/**", "tools/release/package_lcm*", "tools/release/README.lcm*", "tools/e2e/lcm_launcher*", "tools/e2e/lcm_launcher/**", ".github/workflows/lcm-launcher.yml"]
   workflow_dispatch:
 
 permissions:
@@ -61,3 +61,69 @@ jobs:
             launcher/target/release/rinkside.exe
             launcher/target/release/rinkside-setup.exe
             launcher/target/release/nhl-legacy-builder.exe
+
+  linux:
+    # The oldest glibc the AppImages should run on.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential pkg-config file libfuse2 \
+            libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
+      - name: Rust and the Tauri CLI
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          curl -sSfL https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.13.1/cargo-tauri-x86_64-unknown-linux-gnu.tgz | tar xz -C ~/.cargo/bin cargo-tauri
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            launcher/target
+            !launcher/target/linux
+            !launcher/target/release/bundle
+          key: lcm-launcher-linux-${{ hashFiles('launcher/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: lcm-launcher-linux-${{ hashFiles('launcher/Cargo.lock') }}-
+      - name: Build
+        run: bash launcher/build-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-programs-linux
+          retention-days: 7
+          path: launcher/target/linux/
+
+  linux-e2e:
+    # Another system than they were built on, as for players, and its wine is recent enough for the stand-in game.
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: launcher-programs-linux
+          path: programs
+      - name: wine, a WebDriver and a compiler for the stand-in game
+        run: |
+          chmod +x programs/*
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends webkit2gtk-driver xvfb openbox fuse3 wine wine64 gcc-mingw-w64-x86-64
+          rustup target add x86_64-pc-windows-gnu
+      - name: E2E
+        run: xvfb-run -a bash -c 'openbox & sleep 1; node tools/e2e/lcm_launcher_linux_test.mjs programs "$RUNNER_TEMP/lcm launcher"'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-linux
+          path: |
+            ${{ runner.temp }}/lcm launcher/result.txt
+            ${{ runner.temp }}/lcm launcher/*.png

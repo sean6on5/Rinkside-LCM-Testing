@@ -20,7 +20,7 @@
     "targets": ["appimage"],
     "icon": ["icons/icon.png"],
     "category": "Game",
-    "shortDescription": "Installs RinkSide, NHL Legacy on your PC with online play",
+    "shortDescription": "Installs Legacy Classic, NHL Legacy with the Legacy Classic Mod",
     "linux": {
       "appimage": {
         "bundleMediaFramework": false

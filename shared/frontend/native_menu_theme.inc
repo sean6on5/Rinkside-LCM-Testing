@@ -16,6 +16,7 @@ Entry &Find(std::vector<Entry> &entries, std::string_view id) {
 #include "native_menu_detail.inc"
 
 bool Enabled() {
+  if (nhl::branding::OriginalUi()) return false;
   const char *value = std::getenv("NHL_NATIVE_MENU_THEME");
   return !value || std::string_view(value) != "0";
 }
