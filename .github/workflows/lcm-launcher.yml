@@ -25,6 +25,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            launcher/target
+          key: lcm-launcher-${{ hashFiles('launcher/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: lcm-launcher-${{ hashFiles('launcher/Cargo.lock') }}-
+      # The debugging port the E2E drives the window through: WebView2 takes it from the
+      # environment only when it isn't run by an administrator, from the machine's policy always.
+      - name: Let the E2E reach the window
+        shell: pwsh
+        run: |
+          $k = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+          New-Item -Force $k | Out-Null
+          New-ItemProperty -Force $k -Name "LegacyClassic.exe" -Value "--remote-debugging-port=9341" | Out-Null
       - name: Build
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File launcher/build.ps1

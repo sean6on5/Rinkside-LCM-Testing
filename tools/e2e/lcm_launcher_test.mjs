@@ -101,7 +101,7 @@ step("Setup installs the launcher", r.status === 0 && fs.existsSync(path.join(ap
 step("it leaves nothing half done", !fs.readdirSync(app).some((f) => f.startsWith(".setup")), fs.readdirSync(app).join(", "));
 
 // --- The launcher's window.
-let ws, seq = 0, child;
+let ws, seq = 0, child, triedBasic = false;
 const pending = new Map();
 const send = (method, params = {}) => new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })); });
 const js = async (expr) => {
@@ -112,13 +112,27 @@ const js = async (expr) => {
 const state = () => js(`return await window.__TAURI__.core.invoke("snapshot");`);
 const until = async (test, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { const s = await state(); if (await test(s)) return s; await sleep(250); } return null; };
 const shot = async (name) => { const { data } = await send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(at(`shot-${name}.png`), Buffer.from(data, "base64")); };
+const running = () => {
+  const o = spawnSync("tasklist", ["/FI", "IMAGENAME eq LegacyClassic.exe", "/FO", "CSV", "/NH"], { encoding: "utf8" });
+  return Number(/"LegacyClassic\.exe","(\d+)"/.exec(o.stdout || "")?.[1] || 0);
+};
+const stop = async () => { const id = running(); if (id) spawnSync("taskkill", ["/PID", String(id), "/T", "/F"]); for (let i = 0; i < 20 && running(); i++) await sleep(250); };
 const open = async (port) => {
-  child = spawn(path.join(app, "LegacyClassic.exe"), [], { env: { ...env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }, stdio: "ignore" });
+  const exe = path.join(app, "LegacyClassic.exe");
+  const opts = { env: { ...env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }, stdio: "ignore" };
   let target;
-  for (let i = 0; i < 80 && !target; i++) {
-    await sleep(500);
-    try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page"); } catch {}
+  // An administrator's WebView2 (GitHub's runner is one) leaves out the debugging port the
+  // environment asks for. There the launcher is started again as a basic user, as players run it.
+  for (const start of [() => spawn(exe, [], opts), () => spawn("runas", ["/trustlevel:0x20000", `"${exe}"`], { ...opts, windowsVerbatimArguments: true })]) {
+    start();
+    for (let i = 0; i < 30 && !target; i++) {
+      await sleep(500);
+      try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page"); } catch {}
+    }
+    if (target) break;
+    if (!triedBasic) { triedBasic = true; await stop(); }
   }
+  child = { pid: running() };
   if (!target) {
     // What was on the screen, and which WebView2 programs ran with what.
     const seen = spawnSync("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -139,10 +153,9 @@ const open = async (port) => {
   await sleep(300);
 };
 const close = async () => {
-  if (!child) return;
-  const done = new Promise((ok) => child.on("exit", ok));
   js(`window.__TAURI__.window.getCurrentWindow().close();`).catch(() => {});
-  await Promise.race([done, sleep(8000).then(() => child.kill())]);
+  for (let i = 0; i < 40 && running(); i++) await sleep(250);
+  if (running()) { step("the launcher closes", false); await stop(); }
   child = null;
 };
 const [A, B, LB, RB, START, UP, DOWN, LEFT, RIGHT] = [0, 1, 4, 5, 9, 12, 13, 14, 15];
@@ -253,7 +266,7 @@ try {
   await close();
   r = setup(setup2);
   step("then updates it", r.status === 0 && read(path.join(app, "payload/manifest.toml")).includes('"0.2.0"'), r.stderr.trim());
-  await open(9342);
+  await open(9341);
   s = await until((v) => v.version === "0.2.0" && !v.update_busy && v.update_note);
   step("the launcher brings the game up to it", !!s && read(path.join(ours, "rexruntime.dll")) === "runtime 2" && fs.readFileSync(path.join(ours, "nhllegacy.exe")).equals(fs.readFileSync(at("build2/nhllegacy.exe"))), s?.update_note);
   step("the game's settings, mods and saves stay", read(path.join(ours, "nhl_enhancements.ini")).includes("mine=1") && !!read(path.join(ours, "mods/my-mod/mod.json")) && read(path.join(cfg, "saves/local/save.bin")) === "save");
@@ -268,7 +281,7 @@ try {
 } catch (e) {
   step("the run finished", false, e.stack);
   try { await shot("error"); } catch {}
-  if (child) child.kill();
+  await stop();
 }
 step("RinkSide's settings and install are as they were", print(theirs) + print(theirCfg) === before);
 const failed = results.filter((l) => l.startsWith("FAIL")).length;
