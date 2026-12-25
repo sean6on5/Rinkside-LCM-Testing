@@ -42,7 +42,8 @@ Copy-Item (Need "$rs\nhl-legacy-builder.exe") $stage
 Copy-Item (Need "$game\nhllegacy.exe") $payload
 foreach ($f in "rexruntime.dll", "amd_fidelityfx_vk.dll") { Copy-Item (Need "$sdk\$f") $payload }
 foreach ($f in "ffmpeg.exe", "ffmpeg-LICENSE.txt", "tunables_schema.tsv") { Copy-Item (Need "$base\$f") $payload }
-Copy-Item (Need "$base\extractor\*") (Join-Path $payload "extractor") -Recurse
+[void](Need "$base\extractor\fightnight.bms")
+Copy-Item "$base\extractor\*" (Join-Path $payload "extractor") -Recurse
 
 # The Visual C++ runtime goes in too: there is no server to fetch it from on a PC without one.
 if (-not $VcCrt) {
