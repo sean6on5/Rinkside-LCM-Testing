@@ -802,6 +802,8 @@ loc_829B746C:
 	// bl 0x83076ea8
 	ctx.lr = 0x829B7478;
 	sub_83076EA8(ctx, base);
+	// [pwhl] shots on goal after the scores, for a broadcast theme that shows them (documentation/game/legacy-classic.md)
+	nhl_lcm_scores(base, ctx.r27.u32);
 	// lis r11,-31828
 	ctx.r11.s64 = -2085879808;
 	// addi r11,r11,24416

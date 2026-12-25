@@ -48,6 +48,7 @@ constexpr Known kKnown[] = {
     {0x83696344, 0x83697264, 0x2F0B001E, Site::kCrowd},
     {0x8369635C, 0x8369727C, 0x2F0B001E, Site::kCrowd},
     {0x836A0A94, 0x836A197C, 0x2F1F001E, Site::kCrowd},
+    {0x836A1B90, 0x836A2A78, 0x2F1D001E, Site::kCrowd},  // the hats thrown on the ice, in the crowds' textures
     // sub_82AE9CD0 (team lists' order): cmplwi crN,rX,30.
     {0x82AE9D30, 0x82AE9F40, 0x2B0B001E, Site::kSort},
     {0x82AE9D3C, 0x82AE9F4C, 0x2B0A001E, Site::kSort},
@@ -405,6 +406,12 @@ std::optional<std::filesystem::path> Find(std::string_view rel) {
   return std::nullopt;
 }
 
+std::optional<std::filesystem::path> FindAny(std::string_view rel) {
+  if (auto file = Find(rel)) return file;
+  const std::string key = Key(rel);
+  return g_laid.count(key) ? std::optional(g_game / "_mods" / key) : std::nullopt;
+}
+
 bool Provides(std::string_view rel) { return Find(rel).has_value() || g_laid.count(Key(rel)) > 0; }
 
 bool Active() { return !g_names.empty() || !g_laid.empty(); }
@@ -428,6 +435,22 @@ std::string StampKey() {
   return key;
 }
 
+// The image's read-only sections (constants, strings) are read-only pages here too: opened for the write, as Xenia
+// writes its patches into the image before the game runs.
+bool WriteData(uint8_t* at, const void* bytes, size_t size) {
+#if defined(__APPLE__)
+  return nhl::mac::WriteData(at, bytes, size);
+#elif defined(_WIN32)
+  DWORD old = 0;
+  if (!VirtualProtect(at, size, PAGE_READWRITE, &old)) return false;
+  std::memcpy(at, bytes, size);
+  VirtualProtect(at, size, old, &old);
+  return true;
+#else
+  return false;
+#endif
+}
+
 void ApplyDataPatches(uint8_t* base) {
 #if defined(_WIN32) || defined(__APPLE__)
   for (const auto& w : g_data) {
@@ -449,22 +472,10 @@ void ApplyDataPatches(uint8_t* base) {
                   w.from, w.address);
       continue;
     }
-    // The image's read-only sections (constants, strings) are read-only pages here too: opened for the write, as
-    // Xenia writes its patches into the image before the game runs.
-#ifdef __APPLE__
-    if (!nhl::mac::WriteData(at, w.bytes.data(), w.bytes.size())) {
-      REXLOG_WARN("[mods] {}: {:08X} could not be updated", w.from, w.address);
-      continue;
-    }
-#else
-    DWORD old = 0;
-    if (!VirtualProtect(at, w.bytes.size(), PAGE_READWRITE, &old)) {
+    if (!WriteData(at, w.bytes.data(), w.bytes.size())) {
       REXLOG_WARN("[mods] {}: {:08X} cannot be written: skipped", w.from, w.address);
       continue;
     }
-    std::memcpy(at, w.bytes.data(), w.bytes.size());
-    VirtualProtect(at, w.bytes.size(), old, &old);
-#endif
     REXLOG_INFO("[mods] {}: wrote {} byte(s) at {:08X}", w.from, w.bytes.size(), w.address);
   }
 #else

@@ -78,6 +78,7 @@ set it before launching. Context for the probes is in [probes-and-diagnostics.md
 | `NHL_MENU_REPEAT` | `<n>`: frontend update and ION script steps per call while the RinkSide menu covers the native one (default 4, `1` off) | `shared/renderer/core/nhl_overlay.cpp`, `shared/diagnostics/menu_probe.cpp` |
 | `NHL_TITLE_PRELOAD` | `0`: the title waits for the player's START instead of taking it for controller 1 and loading the main menu behind the RinkSide title | `shared/input/menu_kbm.cpp` |
 | `NHL_MENU_SPEED` | `0`: restore notices, interactive Press Start and stock menu waits | `shared/frontend/branding_assets.cpp`, `shared/frontend/menu_speed_assets.inc` |
+| `NHL_RINKSIDE_UI` | `1`: RinkSide's menus, overlays, title and logos; `0`: the game's own. Unset: the game's own, except online and with `NHL_DEV_PAD` (the rigs walk RinkSide's menus) | `shared/frontend/branding_assets.cpp` (`OriginalUi`) |
 | `NHL_NATIVE_MENU_THEME` | Set to `0` to disable the arena scene, matchup styling, menu recoloring, 2× selection art, 4× prompts and ticker, and Vulkan menu FXAA adjustment on the next launch. Enabled by default. | `shared/frontend/native_menu_theme.inc` |
 | `NHL_BRANDING_SKIP` | Comma list (e.g. `teamselect,autosave`): leave those archives unpatched | `shared/frontend/branding_assets.cpp` |
 | `NHL_BUTTON_ICONS` | `playstation` (or `ps`) / `xbox`: force the menus' button icons; unset, a connected Sony controller decides | `shared/input/ps_buttons.cpp` |
@@ -332,6 +333,8 @@ See [../online/client-online.md](../online/client-online.md) and [../online/spec
 | `NHL_VP6_LAST_OPEN_HOST` | Set internally (`SetEnvironmentVariableA`) to the host path of the last `.vp6` the guest opened | `shared/filesystem/loose_tree_device.cpp`, `shared/media/vp6_bridge.cpp` |
 | `NHL_VP6_LAST_OPEN` | Set internally: guest path of the last opened movie; consumed by the movie-setup hook (`sub_8277ABB8`) | `shared/media/vp6_bridge.cpp`, `shared/media/vp6_bridge.h` |
 | `NHL_VP6_IDCT`, `NHL_VP6_RECON`, `NHL_VP6_PUB`, `NHL_VP6_PUB2`, `NHL_VP6_TESTPAT`, `NHL_VP6_CHUNK`, `NHL_VP6_RGBA`, `NHL_VP6_TRAP` | VP6 codec RE taps (hex address values for `RGBA` and `TRAP`); see the diag_hooks section of [probes-and-diagnostics.md](probes-and-diagnostics.md). `NHL_VP6_TAP` is only mentioned in a comment as an SDK-side log, not read in `offline/`, `online/client/` and `shared/` | `shared/media/vp6_hooks.cpp` |
+| `NHL_BROADCAST_THEME` | A mod's broadcast theme for every match, `off` for none (default `auto`: by the home team, [legacy-classic.md](legacy-classic.md)) | `offline/lcm/lcm.cpp` |
+| `NHL_EQUIPMENT_RULES`, `NHL_LEAGUE_ICE` | `1`: the game's gear and ice rules by league also with mods on | `offline/lcm/lcm.cpp` |
 | `NHL_LOG_ASSET_OPENS` | Any: log every loose asset the guest opens (`[asset-open] path (bytes)`) | `shared/filesystem/loose_tree_device.cpp` |
 | `NHL_TRACE_STICK_OPEN` | Any: capture host stack at `stickN.big` opens to `stick_caller_trace.txt` | `shared/filesystem/loose_tree_device.cpp`, `shared/diagnostics/stick_caller_trace.h` |
 | `NHL_TRACE_TEXLIB_OPEN` | Any: capture host stack at `texlib_N.rx2` opens to `texlib_caller_trace.txt` | `shared/filesystem/loose_tree_device.cpp` |

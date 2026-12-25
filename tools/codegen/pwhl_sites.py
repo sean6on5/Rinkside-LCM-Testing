@@ -148,6 +148,8 @@ HUD = [
             "pwhl_hud_sides:\nnhl::pwhl::HudSides(ctx, base);\ngoto loc_829B71F8;",
             "skaters in the corner, nets in the centre"),
     replace(0x829B7214, "li r11,1", "ctx.r11.u64 = ctx.r31.u32 & 0xFF;", "+246 holds the mask"),
+    after(0x829B7474, "bl 0x83076ea8", "nhl_lcm_scores(base, ctx.r27.u32);",
+          "shots on goal after the scores, for a broadcast theme that shows them (documentation/game/legacy-classic.md)"),
     replace(0x829BCE0C, "cmplwi r11,0", "ctx.cr0.compare<uint32_t>(ctx.r11.u32 & 1, 0, ctx.xer);",
             "TRANSPARENCY = bit 0 (snapshot)"),
     after(0x829BCE38, "bl 0x82465510", "nhl::pwhl::AddCenterField(ctx, base);", "CENTER (snapshot)"),

@@ -14,6 +14,23 @@ Summary
 
 Conventions: "guest" = the recompiled game; "host" = our x86-64 code; `sub_8xxxxxxx` = guest function by its Xbox 360 address. "UI only" = does not run in or change the match simulation. Env vars are `NHL_*`; most are set by the launcher or by test rigs ([../workflows/testing-and-rigs.md](../workflows/testing-and-rigs.md)).
 
+## Original UI (the default in this fork)
+
+The game shows its own menus, title, overlays, transitions and loading screens. `nhl::branding::OriginalUi()` decides:
+`NHL_RINKSIDE_UI=1` brings RinkSide's back, and so do an online game (`NHL_ONLINE` with no mod on: its lobby and
+spectator screens are RinkSide's) and a scripted pad (`NHL_DEV_PAD`: the rigs walk RinkSide's menus).
+With it:
+
+- `Generate()` makes only the save/load file without the autosave notice; no theme, logos, menu entries, spectator or
+  menu-speed patches, and no "Welcome to RinkSide!" notification. The boot runs at normal speed with the legal screen, the
+  EA intro and an interactive Press Start.
+- UI files of the launcher's packs in `_mods` (`PackUi`: `fe/ion` outside `artassets`, `fe/movies`,
+  `rendering/transition`, `rendering/boot`) are not served. A mod's own files, team art and rosters are.
+- The FPS counter starts hidden (F2 shows it, and is remembered). The F1 settings panel stays.
+
+RinkSide's logos on the boards and ice (`PatchArenaTextures`, `ice_partners.cpp`) are arena art and stay. Everything below
+about the theme and `Generate()` is about RinkSide's UI.
+
 ## Native menu colors and focus art
 
 The native theme uses white, transparent artwork for the emblem, lettering, stacked
@@ -131,6 +148,7 @@ proportions on a transparent square canvas and is not drawn in the sidebar.
 | Keyboard and mouse in the menus (arrows/WASD = d-pad, Space = A, left click selects the pointed control, Esc/Backspace/right click = B, wheel = up/down, X, Y, Q/E = bumpers, Tab = Start; off in a match; with no controller the keyboard is controller 1, reported connected by the capabilities hook in `online/client/netplay/netplay_hooks.cpp`; Enter confirms in interactive full-screen menus and opens chat during gameplay, T opens menu chat; launcher setting `menu_kbm`, on by default). PRESS START takes any button, trigger or key (not modifiers/F-keys), always: from `03_pressstart.big` opening to the next `fe\` file (`menu_kbm::OnAssetOpen` from `shared/filesystem/loose_tree_device.cpp`); buttons held as the title leaves stay hidden from the next screen until released. The full-screen menu also queues early presses during initialization and holds them until the title accepts Start. The generated welcome movie calls its own Continue delegate on transition completion. `WithDirectLobby` routes the main menu's OPTION_TOP directly to `gLoginMenuAction` with `gLoadRoomListCb` and the default filter. Pointer clicks on other tiles resolve the visible ordinal against the current menu holder, excluding headers and hidden items. The manager sets that index and activates the selected item directly. `WithPointerRows` selects the clicked row in session settings and standard confirmations before the native handler runs. The notification clears its hidden button binding so it cannot intercept Y. A key counts only while Windows (`GetAsyncKeyState`) also says it is down: the SDK window drops `WM_SYSKEYUP`, so a key let go under Alt (or out of focus) would stay down in ImGui and hold its button on controller 1 for good, killing the real pad's press of it | `shared/input/menu_kbm.*`, fed by `NhlEnhancementsDialog::FeedMenuKeys` (`shared/renderer/core/nhl_overlay.cpp`) |
 | Crash report files (`logs/crash_*.txt`) | `shared/diagnostics/crash_report.*` |
 | Helmet/glove composite texture bug fix | `shared/media/composite_readback.cpp` |
+| Title update 1's goalie gear (sets 85-88) and glove 84 drawn black: colour zones the disc's tables lack | `shared/media/title_update_gear.cpp` |
 | Pipeline/shader cache seeding | `shared/media/shader_seed.*` |
 | VP6 movie decode via ffmpeg | `shared/media/vp6_bridge.*` (called from `shared/media/vp6_hooks.cpp`) |
 | Loose `.dds` -> `.rx2` conversion ABI | `shared/filesystem/rx2_ffi.h` |

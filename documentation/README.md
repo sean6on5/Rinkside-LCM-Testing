@@ -67,6 +67,7 @@ symbols with a quick grep before relying on them.
 | [game/frontend-and-assets.md](game/frontend-and-assets.md) | App start-up, menus, branding, accounts, chat, voice, input hook, crash reports, loose-file serving |
 | [game/probes-and-diagnostics.md](game/probes-and-diagnostics.md) | Off-by-default probes and dev tools: thread/camera/score/audio probes, CPU sampler, watchpoints |
 | [game/mods.md](game/mods.md) | Player mods (`<game>\mods`): files over the game's, Xenia patches (crowd / team order), mods win over branding and Utah, online off while on |
+| [game/legacy-classic.md](game/legacy-classic.md) | Legacy Classic Mod features for any mod: rules, scorebug, intro, anthem, TV picture and announcers by the home team's decade, their menu rows |
 | [game/pwhl.md](game/pwhl.md) | PWHL expansion: its engine patches (rules offline only), roster merge, save conversion |
 | [game/broadcast-overlays.md](game/broadcast-overlays.md) | Classic Broadcast match overlays (scorebug, goal card, banners, intermission, videos): merge check, packs, rig |
 | [game/env-vars.md](game/env-vars.md) | Every `NHL_*` environment variable the game reads, with effect and file |

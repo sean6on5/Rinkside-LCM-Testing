@@ -19,6 +19,7 @@
 //   memory before the game starts; any other code patch is refused and logged.
 // - Online: with any mod on, online play is off (online.cpp Cfg()): a match only stays in step when
 //   both games run the same code and data.
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -39,6 +40,9 @@ const std::vector<std::filesystem::path>& FileRoots();
 // folder only.
 std::optional<std::filesystem::path> Find(std::string_view rel);
 
+// The same, or the file the launcher laid into _mods for it (modfiles.txt).
+std::optional<std::filesystem::path> FindAny(std::string_view rel);
+
 // A mod brings `rel`: a mods-folder mod has it, or the launcher laid it into _mods (modfiles.txt).
 bool Provides(std::string_view rel);
 
@@ -58,6 +62,9 @@ std::string StampKey();
 // The data patches (writes outside the code), applied once the image is in guest memory and before
 // the game starts (NhllegacyApp::OnPreLaunchModule).
 void ApplyDataPatches(uint8_t* base);
+
+// Writes `size` bytes over the image's data, its read-only sections too. False: the pages cannot be opened.
+bool WriteData(uint8_t* at, const void* bytes, size_t size);
 
 // Team 22's colour rows differ between the installed roster (mods, _mods) and the game's own: the
 // roster has Utah's colours, which then win over the built-in ones.

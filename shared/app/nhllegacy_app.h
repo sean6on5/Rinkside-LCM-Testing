@@ -26,6 +26,7 @@
 #include "shared/frontend/branding.h"
 #include "shared/profile/save_guard.h"
 #include "shared/media/womens_commentary.h"
+#include "offline/lcm/lcm.h"
 #include "offline/mods/mods.h"
 #include <algorithm>
 #include <atomic>
@@ -211,6 +212,7 @@ class NhllegacyApp : public rex::ReXApp {
     }
     nhl::schedule::Initialize(user_data_root());
     nhl::language::Initialize(user_data_root());
+    nhl::lcm::Initialize(user_data_root());
     nhl::save_guard::Initialize(user_data_root());  // before anything reads a save
     nhl::roster_upgrade::Initialize(user_data_root());  // old roster saves, upgraded at boot
     nhl::branding::StartWelcomeFetch();  // answered while the runtime sets up

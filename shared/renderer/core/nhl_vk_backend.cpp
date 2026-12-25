@@ -1,5 +1,6 @@
 #include "shared/renderer/core/nhl_vk_backend.h"
 #include "shared/renderer/core/nhl_present_pacing.h"
+#include "offline/lcm/lcm.h"
 #include "shared/diagnostics/menu_probe.h"
 #include "shared/input/menu_kbm.h"
 #include "shared/frontend/branding.h"
@@ -541,8 +542,13 @@ void NhlVkCommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
       menu_fxaa_suspended_ = false;
     }
   }
+  // Broadcast Look (offline/lcm/look.cpp): for this frame, in FXAA's place.
+  const SwapPostEffect usual = GetDesiredSwapPostEffect();
+  if (const int look = nhl::lcm::Look())
+    SetDesiredSwapPostEffect(SwapPostEffect(int(SwapPostEffect::kTv70s) + look - 1));
   rex::graphics::vulkan::VulkanCommandProcessor::IssueSwap(
       frontbuffer_ptr, frontbuffer_width, frontbuffer_height);
+  SetDesiredSwapPostEffect(usual);
 
   // F9 streaming capture toggle (gameplay-trace benchmark source).
   PollHotkeyCapture();

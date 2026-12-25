@@ -49,6 +49,7 @@
 #include "online/client/gm-connected/gmc_ice.h"
 #include "online/client/match/match_rules.h"
 #include "online/client/match/scorer_banner.h"
+#include "offline/lcm/lcm.h"
 #include "offline/mods/mods.h"
 #include "offline/rosters/roster_upgrade.h"
 
@@ -222,6 +223,7 @@ class NhlLegacyMetalApp final : public rex::app::TitleApp {
     std::filesystem::create_directories(user, error);
     if (error) return std::unexpected(rex::Error(rex::ErrorCategory::kIO, error.message()));
     nhl::language::Initialize(user);
+    nhl::lcm::Initialize(user);
     nhl::schedule::Initialize(user);
     nhl::save_guard::Initialize(user);
     nhl::roster_upgrade::Initialize(user);

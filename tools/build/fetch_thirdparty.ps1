@@ -24,7 +24,8 @@ foreach ($d in $deps) {
     Write-Host "[$($d.name)] at $head, not the pin - repinning"
   } else {
     Write-Host "[$($d.name)] cloning $($d.url) -> $($d.path)"
-    git clone --recurse-submodules $d.url $dest
+    # Submodules come after the pin: one that upstream added since would be in the checkout's way.
+    git clone $d.url $dest
     if ($LASTEXITCODE -ne 0) { throw "[$($d.name)] git clone failed" }
   }
   Write-Host "[$($d.name)] pinning $($d.pin)"

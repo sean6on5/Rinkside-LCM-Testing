@@ -33,6 +33,7 @@ Companion files: [function-index-subsystems.md](function-index-subsystems.md) (s
 | Sync check / desync handling | `sub_831417E0`, `sub_8320E8C0`, `sub_8320EDB0`, `sub_83210970` (`online/sync_vote.cpp`, `online/desync_trace.cpp`) |
 | Deterministic clock and RNG | `sub_828A0360`, `sub_8265CAD8` hooked in `det_clock.cpp` (`sub_8360C2A0` named there); RNG draw `sub_82775E30` and seed `sub_82775F68` (`NHL_DET_RNGSEED`) hooked in `netplay_hooks.cpp`; per-A-tick re-seed from `sub_8313E798` (StartMatch, hooked in `online/observer.cpp`) in `sim_rng.cpp` |
 | Overtime / power-play / penalty-box rules | Rows from `overtime.cpp` (mostly 0x8330xxxx-0x833Fxxxx, plus 0x829B3BB8 / 0x829B6178); fight rules from `online/fight_rules.cpp`; misconducts from `online/match_rules.cpp` |
+| Legacy Classic Mod's hooks and changed functions (settings pages, rules, ice, gear, intros, announcers) | [../game/legacy-classic.md](../game/legacy-classic.md), `tools/codegen/lcm_sites.py` |
 | PWHL expansion's changed functions (rules, Cage, score clock, team / arena ids) | [../game/pwhl.md](../game/pwhl.md), `tools/codegen/pwhl_sites.py` |
 | GM Connected league requests and fixes | Rows (0x8297xxxx-0x831Fxxxx) from `online/gmc_trace.cpp`, `online/gmc_fixes.cpp`, `online/gmc32.cpp` |
 | Audio mixer / voice engine | 0x825Bxxxx-0x825Dxxxx and 0x830Axxxx-0x830Cxxxx rows from `audio_probe.cpp` |
@@ -84,6 +85,8 @@ Companion files: [function-index-subsystems.md](function-index-subsystems.md) (s
 | `82497A98` | Apt lists every loaded movie by name (sub_824963E8 finds one), and loadMovie (sub_82497A98) reuses a listed one. | named in comments only | spectate_ui.cpp | UI only (frontend) |
 | `8249F0C0` | sub_8249F0C0(stack, n, value) replaces the top n values with `value`: value->vfn0 (add a reference), then for each popped object obj->vfn4 (drop a reference). sub_8249F160(stack) pops one (vfn4). | hooked | script_stack_guard.cpp | UI only (frontend) |
 | `8249F160` | sub_8249F0C0(stack, n, value) replaces the top n values with `value`: value->vfn0 (add a reference), then for each popped object obj->vfn4 (drop a reference). sub_8249F160(stack) pops one (vfn4). | hooked | script_stack_guard.cpp | UI only (frontend) |
+| `824AF1D8` | (file entry, data, size): hands a loaded speech or context file to its entry (+0x10 data, +0x14 size). | called | offline/lcm/commentary.cpp | mods on only, offline |
+| `824AFAA8` | Unloads a speech file entry; sub_824AFA68 tells whether it is loaded. | called | offline/lcm/commentary.cpp | mods on only, offline |
 | `82503810` | ...ps DirtySDK's ProtoTunnel at u32[u32[adapter + 10152] + 184]: it creates it only when the game wants one (sub_82503810: peer games), but once there it is never destroyed and every later game is set up with it:... | called / referenced in code | online/tunnel_reuse.cpp | net + session setup (UI thread and net pump |
 | `82503C18` | The game's network setup for a game, sub_82503C18(adapter), keeps DirtySDK's ProtoTunnel at u32[u32[adapter + 10152] + 184]: it creates it only when the game wants one (sub_82503810: peer games), but once there it ... | hooked | online/tunnel_reuse.cpp | net + session setup (UI thread and net pump |
 | `82520218` | ...read that services Blaze, inside its lock. receive: the SDK messaging component's NotifyMessage dispatch (sub_82520218), which runs in the lobby and the match alike. game: the SDK GameManager's registry (see ... | hooked | chat_hooks.cpp | net + session setup (UI thread and net pump |
@@ -279,7 +282,12 @@ Companion files: [function-index-subsystems.md](function-index-subsystems.md) (s
 | `829E0028` | Writes a 556-byte player over a roster player (r3 team table, r4 player, r5 roster index, r6 position byte, r7 1). | called / referenced in code | online/client/spectating/midjoin_pro.cpp | sim |
 | `829EC9B8` | Online overlay update (r3 pause, r4 ms): runs the countdown (data `+112`) and calls the movie's `UpdateCountdown`; a late overlay on a spectator or joiner counts from the relay's clock. | hooked | online/client/spectating/overlay_clock.cpp | spectator and joined copies |
 | `829EF0F8` | The FE leaves an intermission or a pause (sub-state 3) only once its own entry shows 0x4 and then every valid one does (sub_829EF0F8: | named in comments only | online/observer_alias.cpp | spectator copy only |
+| `829F4698` | sub_829F4698(kind, set): how many colour zones a gear set has (kind 1 blocker, 0 and 2 the other goalie pieces, 4 gloves), 0 if the disc's tables do not have it. Above 6 the `_2_tm` mask is read. | hooked | shared/media/title_update_gear.cpp | equipment composites |
 | `829F9E18` | Native profile's byte-valued setting getter. Slot 28 is proven by the provider's caller and by observing Anaheim=0 and Toronto=27 in separate menus. | hooked | favorite_team_probe.cpp | UI only (frontend) |
+| `829FC060` | Fills a profile's default rules (bytes at +0x32); leaves rule 11 as it was. | hooked | offline/lcm/lcm.cpp | mods on only, offline |
+| `829FC5E8` | Sets a setting (r5 = id, r6 = value). | hooked | offline/lcm/lcm.cpp | mods on only, offline |
+| `829FF518` | A setting's value (r5 = id). | hooked | offline/lcm/lcm.cpp | mods on only, offline |
+| `82A05580` | The rows of a settings page (r4 = game mode, r5 = page), from the table at 0x83BD3E50. | hooked | offline/lcm/lcm.cpp | mods on only, offline |
 | `82A07D88` | -> game database owner (+8 = database) | called / referenced in code | shared/rosters/guest_roster.cpp | net + session setup (UI thread and net pump |
 | `82A08100` | (manager, out, size): roster version string | called / referenced in code | online/client/match/roster_sync.cpp, shared/rosters/guest_roster.cpp | net + session setup (UI thread and net pump |
 | `82A08410` | (manager): after a roster load | called / referenced in code | online/client/match/roster_sync.cpp, shared/rosters/guest_roster.cpp | net + session setup (UI thread and net pump |
@@ -290,10 +298,14 @@ Companion files: [function-index-subsystems.md](function-index-subsystems.md) (s
 | `82A17038` | advance step 82A17038 | hooked | online/gmc_trace.cpp | league UI/service (offline sim of league games, not the live match) |
 | `82A171A8` | made by sub_82A171A8 | named in comments only | shared/rosters/guest_roster.cpp | net + session setup (UI thread and net pump |
 | `82A1E910` | Its NHL competition is written in code (sub_82A1E910), so the mode has to be set before it is made. | named in comments only | online/gmc32.cpp | league UI/service (offline sim of league games, not the live match) |
+| `82A20C58` | A team's anthem country (r4 = the team's data), by art id. | hooked | offline/lcm/lcm.cpp | mods on only, offline |
 | `82A22028` | sub_82A22028(r3 = league, r4 = state type, r5 = value, r6, r7 = tier): set a league state (a GM Connected league sends it to the server, an offline one keeps it). | hooked | online/gmc_trace.cpp | league UI/service (offline sim of league games, not the live match) |
 | `82A243E8` | sub_82A243E8(r3 = path, ..., r5 = reply handler, ...): one blocking league request. | hooked | online/gmc_trace.cpp | league UI/service (offline sim of league games, not the live match) |
 | `82A24750` | A roster player's record in a team table (r3 table, r4 roster index). | called / referenced in code | online/client/spectating/midjoin_pro.cpp | sim |
 | `82A26050` | makes the task that plays the games from day *r5 to before day *r6 | hooked | online/client/gm-connected/gmc_period.cpp | league UI/service (offline sim of league games, not the live match) |
+| `82A28338` | The ice of a match: ads and centre logo by the home team's league (switch at 0x82A283F8). | patched (lcm) | offline/lcm/lcm_patched.gen.cpp | mods on only, offline |
+| `82A2C220` | A skater's gear by league: NHL visors; AHL, CHL and Norway gear. | patched (lcm) | offline/lcm/lcm_patched.gen.cpp | mods on only, offline |
+| `82A2C638` | A goalie's gear by league: the CHL mask. | patched (lcm) | offline/lcm/lcm_patched.gen.cpp | mods on only, offline |
 | `82A2ED68` | The draft's order (sub_82B741E8 makes a new draft, then sub_82A2ED68(r4 year, r5 round 1's order, r6 the later rounds', r7 the number of teams) posts it): it indexes a table per team by each place's team, so a ... | hooked | online/gmc_fixes.cpp | league UI/service (offline sim of league games, not the live match) |
 | `82A30F58` | sub_82A30F58(r3, r4 = team ids, r5 = the rosters) reads teams' rosters from the league service; called again for a GM Connected game being made (lr 82A36600) when the connection was lost. | hooked | online/gmc_fixes.cpp | league UI/service (offline sim of league games, not the live match) |
 | `82A35DF0` | Makes a game's two 38,520-byte team records (r4 = the game's data), in GM Connected from league requests. Online, each console then sends its own team's record to the other (`832148F0`, `82C37508`). | named in comments only | online/client/gm-connected/gmc_fixes.cpp | session setup |
@@ -389,6 +401,12 @@ Companion files: [function-index-subsystems.md](function-index-subsystems.md) (s
 | `82CA9618` | Per-track orchestrator: light touch - count invocations to confirm the chain. | hooked | gpu/anim_capture.cpp | render/video path |
 | `82CA9B20` | Clip-sample entry: time -> key. Capture the controller and a window around it (to later resolve the clip name/guid), plus the float time arg in fr1. | hooked | gpu/anim_capture.cpp | render/video path |
 | `82CE3750` | --- Test 1: sub_82CE3750(D, asset) - pure descriptor-D builder --- | hooked | gpu/anim_capture.cpp, anim_decode.cpp, anim_decode.h, nhllegacy_app.h | render/video path; all guest threads |
+| `82D6ABE8` | Removes the speech module and its sample index (r3 = the play-by-play object). | called | offline/lcm/commentary.cpp | mods on only, offline |
+| `82D6BE50` | Frees a file the speech loader loaded (r4 = its data). | hooked | offline/lcm/commentary.cpp | mods on only, offline |
+| `82D8BCD0` | A match loads its play-by-play context files, all at once (r3 = the play-by-play object, *0x83BE3AA8). | patched (lcm) | offline/lcm/lcm_patched.gen.cpp | mods on only, offline |
+| `82D8BED0` | The same a step at a time (+0x10 the step). | hooked | offline/lcm/commentary.cpp | mods on only, offline |
+| `82D8D030` | The speech file loader (r4 = the entry, +0x1C its file name). | hooked | offline/lcm/commentary.cpp | mods on only, offline |
+| `82DD19C8` | Whether the home team's league gets the anthem (2-8): the sound's copy of the list. | patched (lcm) | offline/lcm/lcm_patched.gen.cpp | mods on only, offline |
 | `82E268C0` | Sub-state latch (game vfn 0x14, each A tick's start): applies game+0x30 to +0x2C, saves the old one at +0x34, notifies listeners (sub_8289F300 vfn 0x24); enters pause 3 only from 1, 2, 5. The story barrier holds 2 -> resume in STORYTELLER/PRE_FACEOFF. | hooked | online/story_barrier.cpp | sim (lockstep-sensitive) |
 | `82E27EC0` | (sub_82E27EC0 is hooked by gmc_fixes.cpp.) | hooked | online/gmc_fixes.cpp, online/gmc_trace.cpp | league UI/service (offline sim of league games, not the live match) |
 | `82E2CE90` | Glow: the label routine sets constants (sub_836589C8), binds the texture, applies the pass (sub_82E302D0) and draws (sub_82E2CE90). | hooked | name_tag_hooks.cpp | render thread / draw path (UI only, no sim state) |
@@ -732,6 +750,7 @@ Companion files: [function-index-subsystems.md](function-index-subsystems.md) (s
 | `83454748` | Director reset (construction and re-init). | hooked | camera_director_lock.cpp, sim_camera_gate.cpp | mixed render/sim threads |
 | `83454C70` | ...state, and sub_83468D50 sets +459 and +461 around the cut-in's setup; a shootout attempt or penalty shot (sub_83454C70) writes +458 through vf+84.... | hooked | camera_director_lock.cpp | mixed render/sim threads |
 | `834553D8` | Camera director vf+0xF8 (out, director, view): the view's pitch, yaw, roll; +507 chooses the cut-in's render copy (+352), else the situation or main camera (+32). | hooked | goal_camera.cpp, offline/pwhl/jailbreak.cpp | render thread |
+| `83455EB8` | The same list for the scenes. | patched (lcm) | offline/lcm/lcm_patched.gen.cpp | mods on only, offline |
 | `8345F298` | (unknown exact role) camera-director function probed by NHL_CAM_PROBE (reader of camera state +833 or cut-in code) | hooked | camera_probe.cpp | diagnostic, env-gated (NHL_CAM_PROBE) |
 | `8345F800` | (unknown exact role) camera-director function probed by NHL_CAM_PROBE (reader of camera state +833 or cut-in code) | hooked | camera_probe.cpp | diagnostic, env-gated (NHL_CAM_PROBE) |
 | `83462E58` | UIN (sub_8351C178) skips all human input on A ticks where NHLCameras vfn 0x280 (sub_83462E58: cut-in id +0x1A0 != 0 and cut-in camera +0x14 != null) is true, and the B-tick ScriptsManager (0x834D2AB8) reads it too. | hooked | sim_camera_gate.cpp | mixed render/sim threads |
@@ -746,12 +765,14 @@ Companion files: [function-index-subsystems.md](function-index-subsystems.md) (s
 | `83468230` | Two threads work on it at once: - the render thread's director update (sub_83468230) refreshes the camera state every frame through sub_834665C0, and sets +461 while it updates the cut-in camera; - the sim thread ... | hooked | camera_director_lock.cpp | mixed render/sim threads |
 | `83468D50` | Cut-in setup sub_83468D50: r4 non-zero = keep, r5 = camera, r6 non-zero = flip +458 into +459. | hooked | camera_director_lock.cpp, camera_probe.cpp | mixed render/sim threads; diagnostic, env-gated |
 | `83475E08` | ...e short in the sync value), +0x1B0 period (4 B), +0x1B4 (4 B), all read as integers by the clock getters (sub_83475E08); then GameStats, both teams (*0x83C1D120, 2 x 0x754 B: the per-team game stats, read and ... | named in comments only | online/probe_digest.cpp | diagnostic or checkpoint capture, env-gated |
+| `83476F30` | Whether the goalie's trapezoid is in force: NHL referees, an NHL rink, penalties on. | hooked | offline/lcm/lcm.cpp | mods on only, offline |
 | `83477BA8` | sub_83477BA8 | named in comments only | online/fight_rules.cpp | sim (lockstep-sensitive) |
 | `83478358` | sub_83478358 | named in comments only | online/fight_rules.cpp | sim (lockstep-sensitive) |
 | `834784D8` | sub_834784D8 | named in comments only | online/fight_rules.cpp | sim (lockstep-sensitive) |
 | `83481650` | sub_83481650(rules, player, penalty type): the game misconduct a major brings (32) or 0. | hooked | online/match_rules.cpp | session setup |
 | `83484AA0` | Call icing and start the stoppage. | called / referenced in code | shared/gameplay/hybrid_icing.cpp | sim (lockstep-sensitive) |
 | `83484E60` | Signal pending icing or a wave-off. | called / referenced in code | shared/gameplay/hybrid_icing.cpp | sim (lockstep-sensitive) |
+| `83485198` | The two-line pass call (rule 5 at +0x14 of the match's rules, *0x83C1D218). | patched (lcm) | offline/lcm/lcm_patched.gen.cpp | mods on only, offline |
 | `83485BD0` | Its caller (sub_83485BD0) ORs that into the penalty's flags, and the misconduct ejects the player: in EASHL a human who sat out a 5-minute major never came back and an AI took his place. | hooked: rig switch only (`NHL_TEST_GI_HUMAN`, shared/gameplay/goalie_interference.cpp) | online/match_rules.cpp | session setup |
 | `83487298` | Compare hybrid icing pickup ticks after goal-line crossing. | hooked | shared/gameplay/hybrid_icing.cpp | sim (lockstep-sensitive) |
 | `83488448` | sub_83488448(_, offender, victim, flags, type, info): sub_83485BD0 with nothing held; one caller, sub_83310E68, calls a held penalty after a goal. | hooked (log only) | shared/gameplay/goalie_interference.cpp | goal |
@@ -817,6 +838,7 @@ Companion files: [function-index-subsystems.md](function-index-subsystems.md) (s
 | `836960C8` | Loads a whole file into the RENDER pool (4096-aligned). | named in comments only | shared/runtime/heap_overflow.cpp | loader thread |
 | `8369D298` | sub_8369D298(slot) loads one of the ice pieces' decal textures (sub_8369D700 binds piece i's to slot i): 3 on 3 blank ads; GM Connected logo on slots 7-8 (online/gmc_ice.cpp) | hooked | online/three_on_three.cpp | session setup |
 | `8369D700` | sub_8369D298(slot) loads one of the ice pieces' decal textures (sub_8369D700 binds piece i's to slot i): | named in comments only | online/three_on_three.cpp | session setup |
+| `836A1418` | Hats thrown on the ice: the home crowd's textures by team. | patched (lcm) | offline/lcm/lcm_patched.gen.cpp | mods on only, offline |
 | `836A2F28` | ...dels loads, it builds each texture once (the "composite" state machine sub_836A3088, target texture cache sub_836A2F28, string "CompositeOp:TargetTexture"): step 2 draw the zone template in the team colours into ... | named in comments only | composite_readback.cpp | render thread / draw path (UI only, no sim state) |
 | `836A3088` | ...en a match or a menu with player models loads, it builds each texture once (the "composite" state machine sub_836A3088, target texture cache sub_836A2F28, string "CompositeOp:TargetTexture"): step 2 draw the ... | named in comments only | composite_readback.cpp | render thread / draw path (UI only, no sim state) |
 | `836B09C8` | A skater's model, each frame (r3 model, +108 his object index; r4 renderer). | hooked | online/client/spectating/midjoin_pro.cpp | render thread |

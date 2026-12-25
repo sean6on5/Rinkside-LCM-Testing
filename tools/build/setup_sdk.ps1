@@ -110,6 +110,8 @@ if ($LASTEXITCODE -ne 0) { throw "git submodule update failed" }
 #      just-cleared depth buffer (forward_constant_depth_clears), rectangle draws
 #      claim only the rows they touch (claim_only_rectangle_rows), resolves without
 #      the EDRAM buffer in between (direct_host_resolve; shaders: step 2b)
+#    - SwapPostEffect::kTv70s, kTv80s, kTv00s: the finished picture as a TV of its time
+#      shows it, in FXAA's pass (Broadcast Look, offline/lcm/look.cpp)
 $patches = @($patch, (Join-Path $repo "tools\sdk\rexglue-codegen-bcctr-tail-fix.patch"),
              (Join-Path $repo "tools\sdk\rexglue-netplay-clock.patch"),
              (Join-Path $repo "tools\sdk\rexglue-guest-vblank-rate.patch"),
@@ -146,7 +148,8 @@ $patches = @($patch, (Join-Path $repo "tools\sdk\rexglue-codegen-bcctr-tail-fix.
              (Join-Path $repo "tools\sdk\rexglue-sdl-player-one-slot.patch"),
              (Join-Path $repo "tools\sdk\rexglue-vk-resolution-scale-1-5x.patch"),
              (Join-Path $repo "tools\sdk\rexglue-rosetta-vdswap-scalar-zero.patch"),
-             (Join-Path $repo "tools\sdk\rexglue-rt-cheaper-passes.patch"))
+             (Join-Path $repo "tools\sdk\rexglue-rt-cheaper-passes.patch"),
+             (Join-Path $repo "tools\sdk\rexglue-vk-broadcast-look.patch"))
 # The patches stack on the same files, so they can't be checked one by one
 # against a partly patched tree. Build the patched tree in a scratch index (the
 # real index stays at the pin) and write only the files that differ from it: a
@@ -214,8 +217,12 @@ foreach ($h in Get-ChildItem (Join-Path $repo "tools\sdk\shaders-1_5x\generated"
 #     (prod crash on SDL's playback thread after an output device went away).
 $sdlDir = Join-Path $SdkDir "thirdparty\sdl3"
 foreach ($p in @((Join-Path $repo "tools\sdk\sdl3-audio-device-fixes.patch"))) {
+    # Not applied yet: git says so on stderr, which under Stop ends the script in Windows PowerShell 5.1.
+    $ErrorActionPreference = "Continue"
     git -C $sdlDir apply --reverse --check --ignore-whitespace $p 2>$null
-    if ($LASTEXITCODE -eq 0) { Write-Host "[sdk] SDL3: $(Split-Path -Leaf $p) already applied - OK"; continue }
+    $applied = $LASTEXITCODE -eq 0
+    $ErrorActionPreference = "Stop"
+    if ($applied) { Write-Host "[sdk] SDL3: $(Split-Path -Leaf $p) already applied - OK"; continue }
     git -C $sdlDir apply --ignore-whitespace $p
     if ($LASTEXITCODE -ne 0) { throw "[sdk] $(Split-Path -Leaf $p) does not apply to thirdparty\sdl3" }
     Write-Host "[sdk] SDL3: applied $(Split-Path -Leaf $p)"

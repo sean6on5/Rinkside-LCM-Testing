@@ -8,6 +8,8 @@ Summary
   (Utah), `online/client/network/online.cpp` (`Cfg()`), `online/client/social/chat.cpp` (`UpdateNotice`: the corner card), `shared/app/nhllegacy_app.h`
   (`OnPostSetup` scan, `OnPreLaunchModule` data patches), `tools/codegen/gmc32_sites.py` (stage MODS and the team-order sites).
 - Test: `tools/e2e/mods_check.ps1` (below).
+- More for a mod to use (rules, scorebugs, intros, anthems, TV picture and announcers by decade):
+  [legacy-classic.md](legacy-classic.md).
 
 ## Layout
 
@@ -46,6 +48,9 @@ A mod's file wins over RinkSide's identity outright:
   packs bring neither (their `t22.big` is Utah's logo, their colours are Arizona's), so they keep the built-in Utah.
   Logged once: `[modern-team] Utah: built-in|the mod's logo and names, built-in|the roster's colours`.
 
+Title update 1's art is in its `patch.big`, which the game does not open: a mod brings it as loose files. The goalie
+sets it adds (85-88) and glove 84 get their colours from `shared/media/title_update_gear.cpp`.
+
 ## Patches
 
 The game's code is recompiled to C++, so an instruction patch cannot be written into memory: it would change nothing.
@@ -54,7 +59,7 @@ The game's code is recompiled to C++, so an instruction patch cannot be written 
 
   | Patch | Base disc | TU1 | Original | Reads |
   |---|---|---|---|---|
-  | Crowd team count (home/away crowd, crowd props) | `83696344`, `8369635C`, `836A0A94` | `83697264`, `8369727C`, `836A197C` | `2F0B001E`, `2F0B001E`, `2F1F001E` | `nhl_crowd_cap` limit |
+  | Crowd team count (home/away crowd, crowd props, hats on the ice) | `83696344`, `8369635C`, `836A0A94`, `836A1B90` | `83697264`, `8369727C`, `836A197C`, `836A2A78` | `2F0B001E`, `2F0B001E`, `2F1F001E`, `2F1D001E` | `nhl_crowd_cap` limit |
   | Team lists' order | `82AE9D30`, `82AE9D3C`, `82AE9D44`, `82AE9D50` | `82AE9F40`, `82AE9F4C`, `82AE9F54`, `82AE9F60` | `2B0B001E`, `2B0A001E`, `2B0B001E`, `2B0B001E` | `nhl_team_sort_limit` |
 
 - **Data patches** (outside the code, `0x82450000`-`0x8398E530`): written into guest memory before the game starts
@@ -66,7 +71,7 @@ The game's code is recompiled to C++, so an instruction patch cannot be written 
 
 ## Crowds and team order (built in, mods or not)
 
-- `sub_836962E0` / `sub_836A0958` give a team below 30 its own crowd (`rendering/crowd/team_<t>_{0,1}_cm.rx2`,
+- `sub_836962E0` / `sub_836A0958` (and the hats on the ice, `sub_836A1418`) give a team below 30 its own crowd (`rendering/crowd/team_<t>_{0,1}_cm.rx2`,
   `prop_team_{0,1}_<t>_cm.rx2`) and 998 (generic) from 30 up. The "30" is now `nhl_crowd_cap(team)`: team + 1 when
   that team has all four textures (any overlay or `_compiled`, scanned at startup) and is below a patch's limit, else
   30. Seattle (30) and Vegas (31) get their own crowd as soon as their textures exist, and a team without textures

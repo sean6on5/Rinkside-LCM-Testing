@@ -34,7 +34,7 @@ if "%1"=="configure" (
   REM SDK binary. We just OVERRIDE the RelWithDebInfo flags to Release-grade codegen:
   REM -O3 (was -O2), keep -DNDEBUG (asserts off), drop -g (no debug info), and add
   REM -march=x86-64-v3 (AVX2/BMI/MOVBE for the recomp's byte-swap/FP hot paths).
-  cmake -S %REPO_ROOT% -B %BDIR% -G Ninja ^
+  cmake -S "%REPO_ROOT%" -B "%BDIR%" -G Ninja ^
     -DCMAKE_BUILD_TYPE=Release ^
     -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ ^
     -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -march=x86-64-v3 -flto=thin" ^
@@ -43,11 +43,11 @@ if "%1"=="configure" (
     %CCACHE_ARGS% ^
     %RX2FFI_ARG% -DNHLLEGACY_REQUIRE_RX2FFI=%RX2FFI_REQUIRE% ^
     "-DNHLLEGACY_PGO_PROFILE=%PGO_PROFILE%" ^
-    -DCMAKE_PREFIX_PATH=%VKSDK% ^
+    "-DCMAKE_PREFIX_PATH=%VKSDK%" ^
     -DNHLLEGACY_VULKAN_BACKEND=ON ^
     -DNHLLEGACY_BUILD_TRACE_TOOLS=OFF
   if errorlevel 1 (echo CONFIGURE_EXIT=1) else (echo CONFIGURE_EXIT=0)
 ) else (
-  cmake --build %BDIR% --target nhllegacy
+  cmake --build "%BDIR%" --target nhllegacy
   if errorlevel 1 (echo BUILD_EXIT=1) else (echo BUILD_EXIT=0)
 )

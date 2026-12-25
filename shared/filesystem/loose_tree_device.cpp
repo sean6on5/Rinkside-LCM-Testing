@@ -2,6 +2,7 @@
 // See loose_tree_device.h.
 
 #include "shared/filesystem/loose_tree_device.h"
+#include "offline/lcm/lcm.h"
 #include "offline/mods/mods.h"
 #include "online/client/gm-connected/gmc32.h"
 
@@ -217,10 +218,14 @@ class LooseTreeEntry final : public fs::Entry {
       const auto dir = roots[i] / std::filesystem::path(path()).make_preferred();
       if (dir == host_) continue;
       auto& files = overlays[i].emplace();
+      const bool pack = i + 1 == roots.size();  // the launcher's packs in _mods come last
       std::error_code lec;
       for (const auto& oe : std::filesystem::directory_iterator(dir, lec)) {
         std::error_code rec;
-        if (oe.is_regular_file(rec)) files.emplace(Lower(Utf8(oe.path().filename())), oe);
+        if (!oe.is_regular_file(rec)) continue;
+        std::string leaf = Lower(Utf8(oe.path().filename()));
+        if (pack && nhl::branding::PackUi(path() + "\\" + leaf)) continue;
+        files.emplace(std::move(leaf), oe);
       }
     }
     for (const auto& de : std::filesystem::directory_iterator(host_, ec)) {
@@ -462,7 +467,8 @@ class LooseTreeEntry final : public fs::Entry {
     // reads as many bytes as the entry's size says (with the disk's size it read a cut
     // archive and the front end stopped loading), so the entry takes the served size, and
     // the disk's again when the game's own icon is served.
-    auto art = nhl::ps_buttons::Serve(path(), host_);
+    auto art = nhl::lcm::ThemeOverlay(path());  // a mod's broadcast theme for the home team's league
+    if (!art) art = nhl::ps_buttons::Serve(path(), host_);
     if (!art && EndsWithCi(name_, ".big") &&
         (StartsWithCi(path(), "fe\\ion\\artassets\\teamlogos") ||
          StartsWithCi(path(), "fe\\ion\\artassets\\leaguelogos") ||
