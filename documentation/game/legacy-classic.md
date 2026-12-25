@@ -68,6 +68,9 @@ additions to the overlays) are not in a theme's files. `NHL_BROADCAST_THEME=<the
 For a theme with `shots`, `nhl_lcm_scores` adds the shots on goal to the score texts the scorebug sends its overlay,
 `2|14`; the live score (`live_score.cpp`) reads only the part before the bar.
 
+A PS3 mod's overlays and menus are converted with `tools/content/ps3_big_to_x360.py <PS3 USRDIR> <new mod folder>` (needs numpy);
+only their pictures differ.
+
 ## Broadcast Look
 
 `nhl::lcm::Look()` says what the frame gets: only while a match is loaded (its pause menu too). `NhlVkCommandProcessor::IssueSwap`

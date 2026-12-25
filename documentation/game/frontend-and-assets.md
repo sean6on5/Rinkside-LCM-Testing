@@ -14,6 +14,23 @@ Summary
 
 Conventions: "guest" = the recompiled game; "host" = our x86-64 code; `sub_8xxxxxxx` = guest function by its Xbox 360 address. "UI only" = does not run in or change the match simulation. Env vars are `NHL_*`; most are set by the launcher or by test rigs ([../workflows/testing-and-rigs.md](../workflows/testing-and-rigs.md)).
 
+## Original UI (the default in this fork)
+
+The game shows its own menus, title, overlays, transitions and loading screens. `nhl::branding::OriginalUi()` decides:
+`NHL_RINKSIDE_UI=1` brings RinkSide's back, and so do an online game (`NHL_ONLINE` with no mod on: its lobby and
+spectator screens are RinkSide's) and a scripted pad (`NHL_DEV_PAD`: the rigs walk RinkSide's menus).
+With it:
+
+- `Generate()` makes only the save/load file without the autosave notice; no theme, logos, menu entries, spectator or
+  menu-speed patches, and no "Welcome to RinkSide!" notification. The boot runs at normal speed with the legal screen, the
+  EA intro and an interactive Press Start.
+- UI files of the launcher's packs in `_mods` (`PackUi`: `fe/ion` outside `artassets`, `fe/movies`,
+  `rendering/transition`, `rendering/boot`) are not served. A mod's own files, team art and rosters are.
+- The FPS counter starts hidden (F2 shows it, and is remembered). The F1 settings panel stays.
+
+RinkSide's logos on the boards and ice (`PatchArenaTextures`, `ice_partners.cpp`) are arena art and stay. Everything below
+about the theme and `Generate()` is about RinkSide's UI.
+
 ## Native menu colors and focus art
 
 The native theme uses white, transparent artwork for the emblem, lettering, stacked

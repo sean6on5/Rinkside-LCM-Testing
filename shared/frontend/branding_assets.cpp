@@ -109,7 +109,7 @@ Bytes Source(const std::filesystem::path &root, const std::filesystem::path &rel
   if (g_inputs)
     g_inputs->push_back(mod); // a mod added later changes the source too
   std::error_code ec;
-  return Read(std::filesystem::is_regular_file(mod, ec) ? mod : root / rel);
+  return Read(!nhl::branding::PackUi(RelText(rel)) && std::filesystem::is_regular_file(mod, ec) ? mod : root / rel);
 }
 Bytes Unpack(std::span<const uint8_t> input) {
   if (input.size() < 5 || input[0] != 0x10 || input[1] != 0xFB)
@@ -691,6 +691,23 @@ void Write(const std::filesystem::path &output, const Bytes &bytes) {
 #include "online/client/spectating/spectate_state_assets.inc"
 #endif
 
+bool OriginalUi() {
+  if (const char *v = std::getenv("NHL_RINKSIDE_UI"); v && *v) return std::string_view(v) == "0";
+  if (const char *pad = std::getenv("NHL_DEV_PAD"); pad && *pad) return false;
+  const char *online = std::getenv("NHL_ONLINE");
+  return !online || !*online || std::string_view(online) == "0" || nhl::mods::Active();
+}
+
+bool PackUi(std::string_view rel) {
+  if (!OriginalUi()) return false;
+  std::string path(rel);
+  for (char &c : path) c = c == '\\' ? '/' : char(std::tolower(uint8_t(c)));
+  const auto in = [&](std::string_view folder) { return path.starts_with(folder); };
+  return ((in("fe/ion/") && !in("fe/ion/artassets/")) || in("fe/movies/") || in("rendering/transition/") ||
+          in("rendering/boot/")) &&
+         !nhl::mods::Provides(path);
+}
+
 bool NativeMenuThemeEnabled() { return native_menu::Enabled(); }
 
 // Keep recently viewed logos in RAM. Prebuilding every team in every format
@@ -750,7 +767,8 @@ std::string InputsStamp(const std::vector<std::filesystem::path> &inputs) {
   const char *spectate = std::getenv("NHL_SPECTATE_UI");
   const char *menu_speed = std::getenv("NHL_MENU_SPEED");
   const char *theme = std::getenv("NHL_NATIVE_MENU_THEME");
-  std::string stamp = "skip\t" + std::string(skip ? skip : "") + "\tspectate_ui\t" +
+  std::string stamp = std::string(OriginalUi() ? "original\t" : "") + "skip\t" +
+                      std::string(skip ? skip : "") + "\tspectate_ui\t" +
                       std::string(spectate ? spectate : "") + "\tmenu_speed\t" +
                       std::string(menu_speed ? menu_speed : "") + "\tnative_menu\t" +
                       std::string(theme ? theme : "") + "\tmods\t" + nhl::mods::StampKey() +
@@ -779,6 +797,30 @@ std::vector<std::filesystem::path> StampInputs(const std::string &stamp) {
 // ranked game. True when all of them were made.
 bool Generate(const std::filesystem::path &root, const std::filesystem::path &cache) {
   bool complete = true;
+  // Dev: NHL_BRANDING_SKIP=teamselect,autosave leaves those archives unpatched.
+  const auto skipped = [](std::string_view name) {
+    const char *skip = std::getenv("NHL_BRANDING_SKIP");
+    return skip && std::string_view(skip).find(name) != std::string_view::npos;
+  };
+  const auto autosave = [&] {
+    const std::filesystem::path save_load = "fe/ion/external/fesaveload/main/saveloadmain.big";
+    try {
+      if (skipped("autosave")) {
+        std::filesystem::remove(cache / save_load);
+      } else {
+        Write(cache / save_load, WithoutAutosaveNotice(Read(root / save_load)));
+        REXLOG_INFO("[branding] autosave notice skipped");
+      }
+    } catch (const std::exception &e) {
+      complete = false;
+      REXLOG_WARN("[branding] autosave notice kept: {}", e.what());
+    }
+  };
+  if (OriginalUi()) {
+    REXLOG_INFO("[branding] original UI: no RinkSide menus, overlays or logos (NHL_RINKSIDE_UI=1 brings them back)");
+    autosave();
+    return complete;
+  }
   try {
     const std::filesystem::path title =
         "fe/ion/game/screens/bootflow/03_pressstart.big";
@@ -918,11 +960,6 @@ bool Generate(const std::filesystem::path &root, const std::filesystem::path &ca
     }
   }
 #endif
-  // Dev: NHL_BRANDING_SKIP=teamselect,autosave leaves those archives unpatched.
-  const auto skipped = [](std::string_view name) {
-    const char *skip = std::getenv("NHL_BRANDING_SKIP");
-    return skip && std::string_view(skip).find(name) != std::string_view::npos;
-  };
 #ifndef NHL_OFFLINE_ONLY
   try {
     const std::filesystem::path team_select =
@@ -939,19 +976,7 @@ bool Generate(const std::filesystem::path &root, const std::filesystem::path &ca
     REXLOG_WARN("[branding] ranked team-select display unavailable: {}", e.what());
   }
 #endif
-  try {
-    const std::filesystem::path save_load =
-        "fe/ion/external/fesaveload/main/saveloadmain.big";
-    if (skipped("autosave")) {
-      std::filesystem::remove(cache / save_load);
-    } else {
-      Write(cache / save_load, WithoutAutosaveNotice(Read(root / save_load)));
-      REXLOG_INFO("[branding] autosave notice skipped");
-    }
-  } catch (const std::exception &e) {
-    complete = false;
-    REXLOG_WARN("[branding] autosave notice kept: {}", e.what());
-  }
+  autosave();
   return complete;
 }
 void WriteNotification(const std::filesystem::path &root, const std::filesystem::path &cache) {
@@ -1085,7 +1110,7 @@ void PrepareAssets(const std::filesystem::path &root,
       REXLOG_WARN("[branding] input stamp not saved: {}", e.what());
     }
   }
-  if (!other_copy)
+  if (!other_copy && !OriginalUi())
     WriteNotification(root, cache);
 #ifdef __APPLE__
   if (!other_copy) flock(instance, LOCK_SH);
