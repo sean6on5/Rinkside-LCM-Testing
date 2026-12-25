@@ -152,8 +152,11 @@ const go = async (id) => {
   return (await focus()) === id;
 };
 const connections = () => {
-  const o = spawnSync("powershell", ["-NoProfile", "-Command", `Get-NetTCPConnection -OwningProcess ${child.pid} -ErrorAction SilentlyContinue | Where-Object { $_.RemoteAddress -notin '127.0.0.1','::1','0.0.0.0','::' } | ForEach-Object { $_.RemoteAddress }`], { encoding: "utf8" });
-  return o.stdout.trim();
+  // netstat lists every connection with its process: proto, local, remote, state, pid.
+  const o = spawnSync("netstat", ["-ano", "-p", "TCP"], { encoding: "utf8" });
+  const rows = (o.stdout || "").split("\n").map((l) => l.trim().split(/\s+/)).filter((c) => c[0] === "TCP");
+  if (!rows.length) return "netstat listed nothing";
+  return rows.filter((c) => c[4] === String(child.pid) && !/^(127\.|0\.0\.0\.0)/.test(c[2])).map((c) => c[2]).join(" ");
 };
 
 try {
