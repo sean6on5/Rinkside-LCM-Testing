@@ -449,24 +449,6 @@ impl App {
         self.toast_at = Instant::now() + NOTICE_FOR.saturating_sub(TOAST_FOR);
     }
 
-    /// The launcher over the whole screen and drawn larger, or back in its window. Until the
-    /// player picks: on when the screen is too small for the window (a handheld).
-    fn show_big_screen(&mut self) {
-        let Some(w) = self.handle.as_ref().and_then(|h| h.get_webview_window("main")) else { return };
-        let Some((width, height)) = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten()).map(|m| {
-            let size = m.size().to_logical::<f64>(m.scale_factor());
-            (size.width, size.height)
-        }) else {
-            return;
-        };
-        let on = self.cfg.big_screen.unwrap_or(height < 800.0 || width < 1200.0);
-        let _ = w.set_fullscreen(on);
-        // The page is laid out for the window's 1200 x 740.
-        let zoom = if on { (width / 1200.0).min(height / 740.0).clamp(1.0, 3.0) } else { 1.0 };
-        let _ = w.set_zoom(zoom);
-        self.view.big_screen = on;
-    }
-
     fn install_path(&self) -> PathBuf {
         PathBuf::from(&self.cfg.install_dir)
     }
@@ -2179,7 +2161,10 @@ impl App {
             "set_big_screen" => {
                 self.cfg.big_screen = Some(flag("on"));
                 self.cfg.save();
-                self.show_big_screen();
+                self.view.big_screen = flag("on");
+                if let Some(h) = self.handle.clone() {
+                    show_big_screen(h, self.cfg.big_screen, None);
+                }
             }
             "choose_iso" => self.pick("iso", "Choose your NHL Legacy disc image", false, true),
             "choose_install_folder" => self.pick("dir", "Choose where to install the game", true, false),
@@ -3273,12 +3258,35 @@ pub fn call(app: tauri::State<'_, Shared>, action: String, args: Option<Value>) 
 }
 
 /// Starts the tick: every 100 ms, the view goes to the window when it changed.
+/// The launcher over the whole screen and drawn larger, or back in its window. `picked` None:
+/// on when the screen is too small for the window (a handheld), which `app`'s view is told.
+/// On its own thread and never with the app locked: a window call waits for the main thread,
+/// which may itself be waiting for the app (a command from the page).
+fn show_big_screen(handle: AppHandle, picked: Option<bool>, app: Option<Shared>) {
+    std::thread::spawn(move || {
+        let Some(w) = handle.get_webview_window("main") else { return };
+        let monitor = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten());
+        let Some(size) = monitor.map(|m| m.size().to_logical::<f64>(m.scale_factor())) else { return };
+        let on = picked.unwrap_or(size.height < 800.0 || size.width < 1200.0);
+        if on || picked.is_some() {
+            let _ = w.set_fullscreen(on);
+            // The page is laid out for the window's 1200 x 740.
+            let zoom = if on { (size.width / 1200.0).min(size.height / 740.0).clamp(1.0, 3.0) } else { 1.0 };
+            let _ = w.set_zoom(zoom);
+        }
+        if let Some(app) = app {
+            app.lock().unwrap().view.big_screen = on;
+        }
+    });
+}
+
 pub fn start(handle: AppHandle, app: Shared) {
-    {
+    let big_screen = {
         let mut a = app.lock().unwrap();
         a.handle = Some(handle.clone());
-        a.show_big_screen();
-    }
+        a.cfg.big_screen
+    };
+    show_big_screen(handle.clone(), big_screen, Some(Arc::clone(&app)));
     let h = handle.clone();
     std::thread::spawn(move || {
         let mut last = View::default();

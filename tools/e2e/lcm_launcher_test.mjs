@@ -85,7 +85,7 @@ const pack = (version, build) => {
 const setup1 = pack("0.1.0", "build1"), setup2 = pack("0.2.0", "build2");
 
 const app = at("Legacy Classic"), ours = at("Our game"), cfg = at("cfg"), picks = at("picks.txt");
-const env = { ...process.env, RINKSIDE_CONFIG_DIR: cfg, RINKSIDE_TEST_PICKS: picks };
+const env = { ...process.env, RINKSIDE_CONFIG_DIR: cfg, RINKSIDE_TEST_PICKS: picks, WEBVIEW2_USER_DATA_FOLDER: at("webview") };
 const setup = (exe) => spawnSync(exe, ["--silent", "--dir", app, "--no-shortcuts", "--no-open"], { env, encoding: "utf8", timeout: 120000 });
 
 let r = setup(path.join(path.resolve(rust), "rinkside-setup.exe"));
@@ -118,6 +118,15 @@ const open = async (port) => {
   for (let i = 0; i < 80 && !target; i++) {
     await sleep(500);
     try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page"); } catch {}
+  }
+  if (!target) {
+    // What was on the screen, and which WebView2 programs ran with what.
+    const seen = spawnSync("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+      $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height
+      [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $b.Size); $i.Save('${at("shot-screen.png")}')
+      "exit $((Get-Process LegacyClassic -ErrorAction SilentlyContinue).Count) running"
+      ([wmisearcher]"select CommandLine from Win32_Process where Name='msedgewebview2.exe'").Get() | ForEach-Object { $_.CommandLine }`], { encoding: "utf8" });
+    console.log(seen.stdout, seen.stderr);
   }
   if (!target) throw new Error("the launcher's WebView never answered: " + read(path.join(cfg, "logs/launcher.log")));
   ws = new WebSocket(target.webSocketDebuggerUrl);
