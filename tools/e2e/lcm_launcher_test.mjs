@@ -156,8 +156,18 @@ const open = async (port) => {
   ws.onmessage = (m) => { const msg = JSON.parse(m.data), p = pending.get(msg.id); if (p) { pending.delete(msg.id); msg.error ? p.reject(new Error(msg.error.message)) : p.resolve(msg.result); } };
   await send("Emulation.setFocusEmulationEnabled", { enabled: true });
   // A controller the test holds: the page reads it as any other.
-  await js(`const b = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
-    window.rig = { connected: true, buttons: b, axes: [0, 0, 0, 0] }; navigator.getGamepads = () => [window.rig];`);
+  // Set up again on every document, and only used once the launcher's own page has drawn: the
+  // window can still be on its blank first one here.
+  const rig = `if (!window.rig) { window.rig = { connected: true, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
+    navigator.getGamepads = () => [window.rig]; }`;
+  await send("Page.enable");
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: rig });
+  for (let i = 0; ; i++) {
+    if (await js(`return document.readyState === "complete" && !!window.__TAURI__ && !!document.querySelector("#tabs .on");`).catch(() => false)) break;
+    if (i === 80) throw new Error("the launcher's page never drew");
+    await sleep(250);
+  }
+  await js(rig);
   await sleep(300);
 };
 const close = async () => {
