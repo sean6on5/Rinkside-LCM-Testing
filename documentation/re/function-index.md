@@ -282,6 +282,7 @@ Companion files: [function-index-subsystems.md](function-index-subsystems.md) (s
 | `829E0028` | Writes a 556-byte player over a roster player (r3 team table, r4 player, r5 roster index, r6 position byte, r7 1). | called / referenced in code | online/client/spectating/midjoin_pro.cpp | sim |
 | `829EC9B8` | Online overlay update (r3 pause, r4 ms): runs the countdown (data `+112`) and calls the movie's `UpdateCountdown`; a late overlay on a spectator or joiner counts from the relay's clock. | hooked | online/client/spectating/overlay_clock.cpp | spectator and joined copies |
 | `829EF0F8` | The FE leaves an intermission or a pause (sub-state 3) only once its own entry shows 0x4 and then every valid one does (sub_829EF0F8: | named in comments only | online/observer_alias.cpp | spectator copy only |
+| `829F4698` | sub_829F4698(kind, set): how many colour zones a gear set has (kind 1 blocker, 0 and 2 the other goalie pieces, 4 gloves), 0 if the disc's tables do not have it. Above 6 the `_2_tm` mask is read. | hooked | shared/media/title_update_gear.cpp | equipment composites |
 | `829F9E18` | Native profile's byte-valued setting getter. Slot 28 is proven by the provider's caller and by observing Anaheim=0 and Toronto=27 in separate menus. | hooked | favorite_team_probe.cpp | UI only (frontend) |
 | `829FC060` | Fills a profile's default rules (bytes at +0x32); leaves rule 11 as it was. | hooked | offline/lcm/lcm.cpp | mods on only, offline |
 | `829FC5E8` | Sets a setting (r5 = id, r6 = value). | hooked | offline/lcm/lcm.cpp | mods on only, offline |
