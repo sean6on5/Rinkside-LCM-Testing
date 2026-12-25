@@ -57,7 +57,7 @@ fn agent() -> &'static ureq::Agent {
             .timeout_connect(Duration::from_secs(5))
             .timeout_read(Duration::from_secs(60))
             .timeout_write(Duration::from_secs(60))
-            .user_agent("RinkSide/1")
+            .user_agent(if crate::brand::ONLINE { "RinkSide/1" } else { "LegacyClassic/1" })
             .build()
     })
 }
@@ -96,8 +96,17 @@ fn read_response(response: ureq::Response) -> HttpResult {
     result
 }
 
+/// RinkSide's own hosts, which this fork leaves alone (brand::ONLINE).
+fn is_rinkside(base: &str) -> bool {
+    use crate::config::{host_of, DEFAULT_SERVER, OLD_DEFAULT_SERVER, WEBSITE};
+    [DEFAULT_SERVER, OLD_DEFAULT_SERVER, WEBSITE].iter().any(|s| host_of(s).eq_ignore_ascii_case(&host_of(base)))
+}
+
 /// The response, whatever its status; Err when the server couldn't be reached.
 fn send(method: &str, base: &str, path: &str, body: Body, token: &str) -> Result<ureq::Response, HttpResult> {
+    if !crate::brand::ONLINE && (base.is_empty() || is_rinkside(base)) {
+        return Err(HttpResult { error: "this launcher doesn't use a server".into(), ..Default::default() });
+    }
     let url = format!("{}{}", base.trim_end_matches('/'), path);
     let mut req = agent().request(method, &url);
     #[cfg(target_os = "macos")]
@@ -216,6 +225,9 @@ fn fetch_part(
     progress: &mut dyn FnMut(u64, u64),
     cancel: &dyn Fn() -> bool,
 ) -> Part {
+    if !crate::brand::ONLINE && (base.is_empty() || is_rinkside(base)) {
+        return Part::Stop(HttpResult { error: "this launcher doesn't use a server".into(), ..Default::default() });
+    }
     let url = format!("{}{}", base.trim_end_matches('/'), path);
     let mut req = agent().get(&url);
     if !token.is_empty() {

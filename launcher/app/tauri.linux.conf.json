@@ -3,7 +3,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "RinkSide",
+        "title": "Legacy Classic",
         "width": 1200,
         "height": 740,
         "minWidth": 960,
@@ -20,7 +20,7 @@
     "targets": ["appimage"],
     "icon": ["icons/icon.png"],
     "category": "Game",
-    "shortDescription": "NHL Legacy on your PC, with online play",
+    "shortDescription": "NHL Legacy with the Legacy Classic Mod",
     "linux": {
       "appimage": {
         "bundleMediaFramework": false

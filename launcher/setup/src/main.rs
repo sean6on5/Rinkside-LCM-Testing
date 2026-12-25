@@ -1,7 +1,10 @@
-//! RinkSide Setup: the one file players pass around. It downloads the current
-//! release into a folder the player chooses (by default the per-user programs
-//! folder), adds shortcuts, and opens the launcher, which then installs the
-//! game from the player's own disc image and keeps itself up to date.
+//! Setup: the one file to carry to another PC. It holds the whole release (the
+//! launcher and our game program, never the game's own files), puts it into a
+//! folder the player chooses, adds shortcuts, and opens the launcher, which then
+//! installs the game from the player's own disc. Run over an older copy it updates it.
+//!
+//! `--silent [--dir <folder>] [--no-shortcuts] [--no-open]` installs with no window
+//! (exit code 0, or 1 with the reason on stderr).
 //!
 //! The window is ui/ (HTML, CSS, JS), in the launcher's look. It shows one
 //! state object (`View`, the "state" event) and sends every button back as
@@ -19,6 +22,7 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
+use rinkside_core::{brand, updater};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 /// Everything the window shows.
@@ -31,6 +35,10 @@ struct View {
     menu_shortcut: bool,
     menu_label: String,
     installed_at: String,
+    app_name: String,
+    /// The release already there, and the one this Setup carries.
+    installed_version: String,
+    version: String,
     status: String,
     /// 0 to 1.
     progress: f32,
@@ -61,10 +69,13 @@ impl Setup {
             menu_shortcut: true,
             menu_label: if cfg!(windows) { "Start menu shortcut" } else { "Applications menu entry" }.into(),
             theme: rinkside_core::config::Config::load().theme,
+            app_name: brand::NAME.into(),
+            version: install::bundled_version(),
             ..Default::default()
         };
         if let Some(launcher) = install::installed_launcher() {
             view.installed_at = launcher.parent().unwrap_or(&launcher).to_string_lossy().into_owned();
+            view.installed_version = updater::release_version(launcher.parent().unwrap_or(&launcher));
             view.screen = "installed".into();
         }
         let mut setup = Setup {
@@ -81,11 +92,11 @@ impl Setup {
         if let Ok(screen) = std::env::var("RINKSIDE_SETUP_SCREEN") {
             setup.demo = true;
             let v = &mut setup.view;
-            v.folder = if cfg!(windows) { r"C:\Users\Player\AppData\Local\Programs\RinkSide" } else { "/home/player/.local/share/RinkSide/app" }.into();
+            v.folder = if cfg!(windows) { r"C:\Users\Player\AppData\Local\Programs\Legacy Classic" } else { "/home/player/.local/share/LegacyClassic/app" }.into();
             match screen.as_str() {
                 "working" => {
                     v.screen = "working".into();
-                    v.status = "Downloading RinkSide...".into();
+                    v.status = "Copying files...".into();
                     v.progress = 0.42;
                 }
                 "installed" => {
@@ -94,7 +105,7 @@ impl Setup {
                 }
                 "error" => {
                     v.screen = "form".into();
-                    v.error = "Couldn't reach the update server: connection timed out.".into();
+                    v.error = "Legacy Classic is open. Close it and try again.".into();
                 }
                 _ => v.screen = "form".into(),
             }
@@ -116,6 +127,15 @@ impl Setup {
             "install" => self.install(),
             "cancel" => self.progress.cancel.store(true, Ordering::Relaxed),
             "show_form" => self.view.screen = "form".into(),
+            // This Setup's release over the copy already there.
+            "update" => {
+                if self.view.screen == "installed" {
+                    self.view.folder = self.view.installed_at.clone();
+                    (self.view.desktop_shortcut, self.view.menu_shortcut) = (false, false);
+                    self.view.screen = "form".into();
+                    self.install();
+                }
+            }
             "open_installed" => {
                 if let Some(launcher) = install::installed_launcher() {
                     let _ = rinkside_core::launch::start_detached(&launcher);
@@ -128,7 +148,7 @@ impl Setup {
 
     fn browse(&self) {
         let Some(h) = &self.handle else { return };
-        let mut dialog = h.dialog().file().set_title("Choose where to install RinkSide");
+        let mut dialog = h.dialog().file().set_title(format!("Choose where to install {}", brand::NAME));
         if let Some(w) = h.get_webview_window("main") {
             dialog = dialog.set_parent(&w);
         }
@@ -150,7 +170,7 @@ impl Setup {
             menu_shortcut: self.view.menu_shortcut,
         };
         self.view.error.clear();
-        self.view.status = "Downloading RinkSide...".into();
+        self.view.status = "Copying files...".into();
         self.view.progress = 0.0;
         self.view.screen = "working".into();
         if self.demo {
@@ -267,11 +287,42 @@ fn round_corners(window: &tauri::WebviewWindow) {
     }
 }
 
+/// `--silent`: no window.
+fn silent(args: &[String]) -> i32 {
+    let has = |flag: &str| args.iter().any(|a| a == flag);
+    let picked = args.iter().position(|a| a == "--dir").and_then(|i| args.get(i + 1)).map(PathBuf::from);
+    let there = install::installed_launcher().and_then(|l| l.parent().map(PathBuf::from));
+    let shortcuts = !has("--no-shortcuts") && (picked.is_some() || there.is_none());
+    let opts = install::Options {
+        dir: picked.or(there).unwrap_or_else(install::default_folder),
+        desktop_shortcut: shortcuts,
+        menu_shortcut: shortcuts,
+    };
+    match install::install(&opts, &install::Progress::default()) {
+        Ok(launcher) => {
+            if !has("--no-open") {
+                let _ = rinkside_core::launch::start_detached(&launcher);
+            }
+            0
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--silent") {
+        std::process::exit(silent(&args));
+    }
     let shared: Shared = Arc::new(Mutex::new(Setup::new()));
     let for_setup = Arc::clone(&shared);
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // The launcher's controller support, in Setup's window too.
+        .plugin(tauri::plugin::Builder::<tauri::Wry>::new("pad").js_init_script(include_str!("../../app/ui/pad.js")).build())
         .manage(shared)
         .invoke_handler(tauri::generate_handler![snapshot, call])
         .setup(move |t| {
@@ -284,7 +335,7 @@ fn main() {
         })
         .run(tauri::generate_context!());
     if let Err(e) = result {
-        eprintln!("RinkSide Setup couldn't open its window: {e}");
+        eprintln!("Setup couldn't open its window: {e}");
         std::process::exit(1);
     }
 }

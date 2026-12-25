@@ -5,7 +5,7 @@
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
 
-use crate::paths;
+use crate::{brand, paths};
 
 /// The server the launcher and the game connect to (the game also reaches the
 /// Blaze server and the tunnel at its host name).
@@ -77,6 +77,9 @@ pub struct Config {
     pub proton_dir: String,
     /// The launcher's look: "light", "dark" or "system".
     pub theme: String,
+    /// The launcher fills the screen, drawn larger (a TV, a handheld). None until
+    /// picked: on for a screen too small for the window.
+    pub big_screen: Option<bool>,
     /// Settings this version doesn't know, written back unchanged.
     extra: Map<String, Value>,
 }
@@ -101,6 +104,7 @@ impl Default for Config {
             runner: "auto".into(),
             proton_dir: String::new(),
             theme: "light".into(),
+            big_screen: None,
             extra: Map::new(),
         }
     }
@@ -119,12 +123,12 @@ impl Config {
     pub fn load() -> Self {
         let mut cfg = Self::default();
         let Ok(text) = std::fs::read_to_string(Self::file()) else {
-            return cfg;
+            return cfg.for_brand();
         };
         // Notepad and Windows PowerShell save UTF-8 with a byte-order mark.
         let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
         let Ok(Value::Object(mut map)) = serde_json::from_str::<Value>(text) else {
-            return cfg;
+            return cfg.for_brand();
         };
         let mut take_str = |key: &str, into: &mut String| {
             if let Some(Value::String(s)) = map.remove(key) {
@@ -158,6 +162,7 @@ impl Config {
         take_bool("offline", &mut cfg.offline);
         take_bool("auto_update", &mut cfg.auto_update);
         take_bool("classic_rosters", &mut cfg.classic_rosters);
+        cfg.big_screen = map.remove("big_screen").and_then(|v| v.as_bool());
         // The server's photos, logos and jerseys are on for everyone now; the
         // old off switch (latest_art) and 0.13.2's jerseys_2627 are dropped.
         map.remove("latest_art");
@@ -175,7 +180,19 @@ impl Config {
             cfg.runner = "auto".into();
         }
         cfg.extra = map;
-        cfg
+        cfg.for_brand()
+    }
+
+    /// Without RinkSide's server there is no account, and the rosters are the disc's or a mod's.
+    fn for_brand(mut self) -> Self {
+        if !brand::ONLINE {
+            for s in [&mut self.server, &mut self.token, &mut self.main_server, &mut self.main_token, &mut self.username, &mut self.id_name] {
+                s.clear();
+            }
+            self.offline = true;
+            self.classic_rosters = true;
+        }
+        self
     }
 
     pub fn save(&self) {
@@ -198,6 +215,7 @@ impl Config {
             "runner": self.runner,
             "proton_dir": self.proton_dir,
             "theme": self.theme,
+            "big_screen": self.big_screen,
         });
         if let Value::Object(f) = fields {
             map.extend(f);
@@ -261,7 +279,7 @@ impl Config {
     }
 
     pub fn installed(&self) -> bool {
-        paths::complete_install(std::path::Path::new(&self.install_dir))
+        paths::our_install(std::path::Path::new(&self.install_dir))
     }
 
     /// The server's host name (the match server and the game's Blaze server

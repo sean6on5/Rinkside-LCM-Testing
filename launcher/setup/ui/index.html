@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RinkSide Setup</title>
+<title>Legacy Classic Setup</title>
 <link rel="stylesheet" href="setup.css">
 <script src="boot.js"></script>
 </head>
 <body class="booting">
 <!--
-  RinkSide Setup, in the launcher's look: a title bar, the red goal line, then
+  Setup, in the launcher's look: a title bar, the red goal line, then
   where to install and the shortcuts, or the download's progress. Everything
   it shows comes from the Rust side as one state object (setup.js).
 -->
 <div class="app" id="app">
   <header class="bar" data-tauri-drag-region>
     <div class="brand" data-tauri-drag-region>
-      <img src="assets/logo.svg" alt="" width="26" height="26" data-tauri-drag-region>
-      <span data-tauri-drag-region>RinkSide</span>
+      <img src="assets/legacy-classic.svg" alt="" width="26" height="26" data-tauri-drag-region>
+      <span data-tauri-drag-region>Legacy Classic</span>
       <span class="sub" data-tauri-drag-region>Setup</span>
     </div>
     <div class="grow" data-tauri-drag-region></div>
@@ -33,8 +33,8 @@
   <div class="goalline" aria-hidden="true"></div>
 
   <main class="page" id="formPage">
-    <h1>Install RinkSide</h1>
-    <p class="body-text">RinkSide downloads into this folder. You'll need your own NHL Legacy disc image; RinkSide asks for it next.</p>
+    <h1>Install Legacy Classic</h1>
+    <p class="body-text">The launcher goes into this folder. You'll need your own NHL Legacy disc image, or a folder with the game's files; the launcher asks for it next.</p>
     <div class="lbl">Install location</div>
     <div class="field-row">
       <label class="field" id="folderField">
@@ -64,14 +64,14 @@
 
   <main class="page" id="installedPage" hidden>
     <span class="tag good"><i></i>INSTALLED</span>
-    <h1>RinkSide is ready</h1>
-    <p class="body-text">It's installed in this folder, and keeps itself up to date each time it starts.</p>
+    <h1 id="readyTitle">Legacy Classic is installed</h1>
+    <p class="body-text" id="readyText"></p>
     <div class="field ro" id="installedAt"></div>
     <div class="grow"></div>
     <div class="actions">
       <button type="button" class="btn line" id="again">Install somewhere else</button>
       <button type="button" class="block" id="open">
-        <span>Open RinkSide</span>
+        <span id="openText">Open</span>
         <svg class="ic" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M3 16h24M18 7l9 9-9 9"/></svg>
       </button>
     </div>

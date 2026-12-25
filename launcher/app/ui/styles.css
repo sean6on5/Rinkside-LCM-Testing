@@ -899,3 +899,6 @@ h3 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2
 .lb-join.no { color: var(--ink-3); font-size: 13px; }
 .lb-join select, .lb-join input { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1.5px solid var(--rule-2);
   background: transparent; color: var(--ink); font: inherit; font-size: 13px; }
+
+/* No server (rinkside_core::brand): everything that needs an account stays out of sight. */
+:root.no-server [data-online] { display: none !important; }

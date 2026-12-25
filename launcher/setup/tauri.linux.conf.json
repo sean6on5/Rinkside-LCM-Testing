@@ -3,7 +3,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "RinkSide Setup",
+        "title": "Legacy Classic Setup",
         "width": 640,
         "height": 560,
         "resizable": false,

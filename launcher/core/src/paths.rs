@@ -1,14 +1,14 @@
-//! Where RinkSide keeps things.
+//! Where the launcher keeps things (the folder names are in brand.rs, so nothing
+//! is shared with an installed RinkSide).
 //!
-//! - Settings and saves: `%APPDATA%\NHLLegacyOnline` on Windows (the C++
-//!   launcher's folder, so a switch keeps the sign-in and saves), and
-//!   `$XDG_CONFIG_HOME/NHLLegacyOnline` (usually `~/.config`) on Linux.
+//! - Settings and saves: `%APPDATA%\LegacyClassic` on Windows, and
+//!   `$XDG_CONFIG_HOME/LegacyClassic` (usually `~/.config`) on Linux.
 //! - The Wine/Proton prefix the game runs in on Linux:
-//!   `$XDG_DATA_HOME/RinkSide/prefix` (usually `~/.local/share`).
+//!   `$XDG_DATA_HOME/LegacyClassic/prefix` (usually `~/.local/share`).
 
 use std::path::{Path, PathBuf};
 
-const CONFIG_FOLDER: &str = if cfg!(target_os = "macos") { "RinkSide Launcher" } else { "NHLLegacyOnline" };
+use crate::brand;
 
 /// The launcher's settings folder (created if missing). RINKSIDE_CONFIG_DIR replaces it, so a
 /// test build runs with its own settings and session beside the installed launcher (Windows'
@@ -16,7 +16,7 @@ const CONFIG_FOLDER: &str = if cfg!(target_os = "macos") { "RinkSide Launcher" }
 pub fn config_dir() -> PathBuf {
     let dir = match std::env::var_os("RINKSIDE_CONFIG_DIR") {
         Some(d) if !d.is_empty() => PathBuf::from(d),
-        _ => dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join(CONFIG_FOLDER),
+        _ => dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join(brand::CONFIG_FOLDER),
     };
     let _ = std::fs::create_dir_all(&dir);
     // Owner only on Linux: it holds the session token and the saves.
@@ -31,7 +31,7 @@ pub fn config_dir() -> PathBuf {
 /// The folder for big per-user data on Linux (the game's prefix).
 pub fn data_dir() -> PathBuf {
     let base = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."));
-    let dir = base.join("RinkSide");
+    let dir = base.join(brand::DATA_FOLDER);
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
@@ -80,6 +80,11 @@ pub fn complete_install(dir: &Path) -> bool {
     true
 }
 
+/// A complete install our installer made (brand::INSTALL_MARKER), not RinkSide's.
+pub fn our_install(dir: &Path) -> bool {
+    complete_install(dir) && dir.join(brand::INSTALL_MARKER).is_file()
+}
+
 /// The installer's file name beside the launcher.
 pub fn builder_name() -> &'static str {
     if cfg!(windows) {
@@ -91,11 +96,7 @@ pub fn builder_name() -> &'static str {
 
 /// The launcher's file name in a release.
 pub fn launcher_name() -> &'static str {
-    if cfg!(windows) {
-        "RinkSide.exe"
-    } else {
-        "rinkside"
-    }
+    brand::LAUNCHER
 }
 
 /// A path as a Windows program running under Wine sees it. Wine maps the

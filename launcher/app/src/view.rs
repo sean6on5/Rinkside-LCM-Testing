@@ -93,6 +93,10 @@ pub struct Profile {
 
 #[derive(Serialize, Clone, Default, PartialEq)]
 pub struct View {
+    /// brand::ONLINE: whether there is a server at all (accounts, lobbies, friends).
+    pub online: bool,
+    pub app_name: String,
+    pub big_screen: bool,
     // --- Frame ---
     pub page: String,
     pub toast: String,

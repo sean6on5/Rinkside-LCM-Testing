@@ -319,6 +319,49 @@ pub fn run_update(
     Ok(r)
 }
 
+/// Payload files that are documentation or metadata, not part of the install.
+pub fn is_payload_metadata(name: &str) -> bool {
+    name == "manifest.toml" || name.ends_with(".md") || name.starts_with("README")
+}
+
+/// Brings the game install up to the release this launcher came with, with no
+/// server: every payload file that differs is copied into `install`, as the
+/// installer did. A newer Setup replaces the payload; this carries it on to the game.
+/// The game program goes last, so a stop on the way is repaired by the next start.
+pub fn apply_payload(app_dir: &Path, install: &Path, cache_file: PathBuf, progress: &AtomicU32) -> Result<UpdateResult, String> {
+    let mut r = UpdateResult { version: release_version(app_dir), ..Default::default() };
+    let payload = paths::payload_dir(app_dir);
+    let mut files: Vec<(PathBuf, String)> = std::fs::read_dir(&payload)
+        .map_err(|e| format!("can't read {}: {e}", payload.display()))?
+        .flatten()
+        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        .map(|e| (e.path(), e.file_name().to_string_lossy().into_owned()))
+        .filter(|(_, name)| !is_payload_metadata(name))
+        .collect();
+    files.sort_by_key(|(_, name)| (name == paths::GAME_EXE, name.clone()));
+    let mut hashes = HashCache::open(cache_file);
+    for (i, (from, name)) in files.iter().enumerate() {
+        progress.store((i * 1000 / files.len()) as u32, Ordering::Relaxed);
+        let to = install.join(name);
+        let sha = hashes.sha(from);
+        if sha.is_empty() {
+            return Err(format!("can't read {}", from.display()));
+        }
+        if sha == hashes.sha(&to) {
+            continue;
+        }
+        let tmp = with_suffix(&to, ".new");
+        if std::fs::copy(from, &tmp).is_err() || replace(&tmp, &to).is_err() {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(format!("can't update the game's {name} (close the game and try again)"));
+        }
+        hashes.seed(&to, &sha);
+        r.changed += 1;
+    }
+    progress.store(1000, Ordering::Relaxed);
+    Ok(r)
+}
+
 /// The Visual C++ runtime DLLs the game and rexruntime.dll import. A release publishes them
 /// apart from its files (the manifest's "vc_runtime", tools/deploy/publish_update.ps1), so
 /// no update (old launchers included) downloads them and the setup zip leaves them out; only
@@ -416,6 +459,11 @@ pub fn release_version(app_dir: &Path) -> String {
     let Ok(toml) = std::fs::read_to_string(paths::payload_dir(app_dir).join("manifest.toml")) else {
         return "dev".into();
     };
+    version_in(&toml)
+}
+
+/// The release a payload/manifest.toml names.
+pub fn version_in(toml: &str) -> String {
     toml.lines()
         .map(str::trim)
         .find(|l| l.starts_with("version"))

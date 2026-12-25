@@ -1,5 +1,5 @@
-//! RinkSide, the NHL Legacy launcher, on Tauri: install the game from your own
-//! disc, play online against the community server, profile and friends. The
+//! The NHL Legacy launcher, on Tauri: install the game from your own disc, mods,
+//! music, settings, play (rinkside_core::brand: this fork has no server). The
 //! window is ui/ (HTML, CSS, JS); everything it does is app.rs.
 //!
 //! Layout it expects (a release): the launcher beside nhl-legacy-builder and
@@ -23,7 +23,7 @@ use std::time::Duration;
 
 use rinkside_core::config::Config;
 use rinkside_core::http::{self, Body};
-use rinkside_core::{launch, launcher_log, packs, paths, updater};
+use rinkside_core::{brand, launch, launcher_log, packs, paths, updater};
 
 /// Headless: --apply-roster-pack <pack> <install folder> (scripts, tests).
 fn apply_roster_pack(pack: &str, install: &str) -> i32 {
@@ -68,14 +68,15 @@ fn window_failed(what: &str, server: &str, token: &str) {
         http::request("POST", server, "/api/reports", Body::Raw(&body, "text/plain; charset=utf-8"), token).ok()
     };
     let text = format!(
-        "RinkSide couldn't open its window:
+        "{} couldn't open its window:
 {what}
 
 Repair or install the Microsoft Edge WebView2 Runtime          (Settings > Apps, or microsoft.com/edge/webview2) and try again.
 
 {}
 Log: {}",
-        if sent { "A report was sent to the developers." } else { "No report could be sent (sign in first)." },
+        brand::NAME,
+        if sent { "A report was sent to the developers." } else { "" },
         launcher_log::path().display()
     );
     eprintln!("{text}");
@@ -87,7 +88,7 @@ Log: {}",
         }
         let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
         const MB_ICONERROR: u32 = 0x10;
-        unsafe { MessageBoxW(std::ptr::null_mut(), wide(&text).as_ptr(), wide("RinkSide").as_ptr(), MB_ICONERROR) };
+        unsafe { MessageBoxW(std::ptr::null_mut(), wide(&text).as_ptr(), wide(brand::NAME).as_ptr(), MB_ICONERROR) };
     }
 }
 
@@ -97,7 +98,7 @@ fn main() {
         std::process::exit(apply_roster_pack(&args[2], &args[3]));
     }
     let exe_dir = paths::exe_dir();
-    launcher_log::line(format!("RinkSide {} started on {} from {}", env!("CARGO_PKG_VERSION"), launcher_log::os_version(), exe_dir.display()));
+    launcher_log::line(format!("{} {} started on {} from {}", brand::NAME, updater::release_version(&exe_dir), launcher_log::os_version(), exe_dir.display()));
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         launcher_log::line(format!("panic: {info}"));
@@ -135,7 +136,7 @@ fn main() {
     if first_run && std::env::var_os("RINKSIDE_CONFIG_DIR").is_none() {
         let _ = rinkside_core::macos::link_existing(&mut cfg);
     }
-    if first_run {
+    if first_run && brand::ONLINE {
         if let Ok(text) = std::fs::read_to_string(exe_dir.join("server.txt")) {
             if let Some(server) = text.lines().next().map(str::trim).filter(|s| !s.is_empty()) {
                 cfg.server = server.to_string();
@@ -154,7 +155,8 @@ fn main() {
         });
     }
 
-    let auto_update = cfg.auto_update;
+    // Without a server an update is the payload this launcher came with, never a download.
+    let auto_update = cfg.auto_update || !brand::ONLINE;
     let (server, token) = (cfg.server.clone(), cfg.token.clone());
     let mut launcher = app::App::new(cfg, exe_dir);
     if auto_update {
