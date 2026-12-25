@@ -27,7 +27,7 @@ skipped (`[lcm] <file>: line skipped: ...`) and the rest counts.
 | `anthems/anthems.ini` | `[anthems]` `<part of a team's name> = <country>`; the longest match wins | the game's choice, by art id |
 | `look/look.ini` | `off`, `70s`, `80s`, `00s` | the row starts at Off and has no By Decade |
 | `commentary/commentary.ini` | `emrick`, `thorne`, `cole`, or several (one is picked per match) | the row has no By Decade |
-| `commentary/<thorne\|cole>/audio/{speech,context}/pbp_eng_*` | a team's 14 speech files and its `pbp_eng_samples.sbs`, Xbox 360 versions | no Commentary Team row |
+| `commentary/<thorne\|cole>/audio/{speech,context}/pbp_eng_*` | a team's 14 speech files and its `pbp_eng_samples.sbs`; the PS3 bank works, its index files need converting | no Commentary Team row |
 
 ## The rows
 
@@ -68,6 +68,9 @@ additions to the overlays) are not in a theme's files. `NHL_BROADCAST_THEME=<the
 For a theme with `shots`, `nhl_lcm_scores` adds the shots on goal to the score texts the scorebug sends its overlay,
 `2|14`; the live score (`live_score.cpp`) reads only the part before the bar.
 
+A PS3 mod's overlays and menus are converted with `tools/content/ps3_big_to_x360.py <PS3 USRDIR> <new mod folder>` (needs numpy);
+only their pictures differ.
+
 ## Broadcast Look
 
 `nhl::lcm::Look()` says what the frame gets: only while a match is loaded (its pause menu too). `NhlVkCommandProcessor::IssueSwap`
@@ -83,10 +86,14 @@ The game loads the play-by-play speech module once, at boot (`sub_82D8BB40`), an
 stops the stream (`sub_82D88FD8`), removes the module and its files (`sub_82D6ABE8`, `sub_824AFAA8`, `sub_82D6AAB0`), and runs
 the boot's loaders again (`sub_82D6AA38`, `sub_82D6AB40`, `sub_82D6AC58`). The files come through one loader,
 `sub_82D8D030`, whose hook hands out the team's bytes from memory of our own (the game's audio heap has no room for a
-bigger team). The module definition gets the team's own stream path, and the stream pools are made only once. The step-by-step load
+bigger team). The boot's own loads are left alone and only copied, for a swap back to the game's announcers; a version that freed
+them and put copies in their place stuck the title screen after START. The module definition gets the team's own stream path, and the stream pools are made only once. The step-by-step load
 asks for its files another way, so with another team they are loaded there at once.
 
-A PS3 speech file cannot be used: the bank and its tables are the console's own format.
+The sound bank (`pbp_eng_samples.sbs`) is the same on both consoles, so a PS3 one is used as it is. The index files beside it
+differ (a platform tag, and smaller blank space in the event records) and are converted with
+`tools/content/commentary_ps3_to_x360.py`; on the stock PS3 set it gives the stock Xbox 360 files. Stream codecs: stock play-by-play 5,
+Thorne 9 (the Xbox 360 arena announcer's too), Cole 4 (EA-XAS, in no Xbox 360 speech or music bank looked at).
 
 ## Logs
 
@@ -106,5 +113,5 @@ folder in place of the rig's.
 
 Status (2026-12-24): `lcm_check.ps1` PASS on Windows (six ~30 s CPU-vs-CPU matches, PHI @ ANA, stock roster): the files read,
 a theme's scorebug served by league, the 70s, 80s and 00s pictures on screen, a two-line pass called. Not looked at yet: a mod's own
-scorebugs, the announcer swap (needs Xbox 360 speech files), older decades with the mod's roster, the settings rows,
+scorebugs, the announcer swap, older decades with the mod's roster, the settings rows,
 intros and anthems, gear and hats.

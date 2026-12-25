@@ -313,7 +313,7 @@ NhlEnhancementsDialog::NhlEnhancementsDialog(rex::ui::ImGuiDrawer* drawer,
     if (!set_display_mode_ || !display_mode_) return;
     set_display_mode_(display_mode_() == nhl::kWindowed ? nhl::LoadFullscreenKind() : nhl::kWindowed);
   });
-  show_fps_ = nhl::LoadShowFps(/*fallback=*/true);
+  show_fps_ = nhl::LoadShowFps(/*fallback=*/!nhl::branding::OriginalUi());
   theme_ = nhl::LoadMenuTheme();
   full_menu_ = nhl::LoadBool("fullscreen_menu", false);
   // Rigs that drive the RinkSide menu (tools/e2e/otp_match.ps1, three_humans.ps1) share one exe

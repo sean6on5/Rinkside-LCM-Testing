@@ -48,6 +48,9 @@ A mod's file wins over RinkSide's identity outright:
   packs bring neither (their `t22.big` is Utah's logo, their colours are Arizona's), so they keep the built-in Utah.
   Logged once: `[modern-team] Utah: built-in|the mod's logo and names, built-in|the roster's colours`.
 
+Title update 1's art is in its `patch.big`, which the game does not open: a mod brings it as loose files. The goalie
+sets it adds (85-88) and glove 84 get their colours from `shared/media/title_update_gear.cpp`.
+
 ## Patches
 
 The game's code is recompiled to C++, so an instruction patch cannot be written into memory: it would change nothing.
