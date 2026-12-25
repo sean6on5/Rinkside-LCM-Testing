@@ -53,7 +53,7 @@ if (-not $VcCrt) {
         Sort-Object { [version]($_.Parent.Parent.Name) } | Select-Object -Last 1 -ExpandProperty FullName
     if (-not $VcCrt) { throw "no Visual C++ redist under '$vs\VC\Redist\MSVC' - pass -VcCrt" }
 }
-foreach ($f in "msvcp140.dll", "msvcp140_atomic_wait.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
+foreach ($f in "msvcp140.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
     Copy-Item (Need "$VcCrt\$f") $payload
 }
 

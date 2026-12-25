@@ -63,7 +63,7 @@ for (const n of ["1", "2"]) {
 for (const f of ["ffmpeg.exe", "ffmpeg-LICENSE.txt", "tunables_schema.tsv", "extractor/fightnight.bms", "extractor/quickbms.exe"]) write(at("base", f), f);
 fake("x", at("base/extractor/extract_big_cli.exe"));
 write(at("base/manifest.toml"), `[tool]\nversion = "0.40.0"\n[xex]\nsha256 = "${crypto.createHash("sha256").update(xex).digest("hex")}"\nsize_bytes = ${xex.length}\n[port]\nexe = "nhllegacy.exe"\nexe_sha256 = "${"0".repeat(64)}"\n`);
-for (const f of ["msvcp140.dll", "msvcp140_atomic_wait.dll", "vcruntime140.dll", "vcruntime140_1.dll"]) write(at("crt", f), f);
+for (const f of ["msvcp140.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll", "vcruntime140.dll", "vcruntime140_1.dll"]) write(at("crt", f), f);
 const theirs = at("RinkSide game");
 write(path.join(theirs, "nhllegacy.exe"), "their game");
 write(path.join(theirs, "game/default.xex"), xex);
