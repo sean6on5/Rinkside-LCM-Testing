@@ -104,5 +104,7 @@ CPU-vs-CPU match on it. PASS/FAIL per feature from the log, shots of the match a
 `out\lcm-check\<tag>\`. `-Commentary` is a folder with `thorne\` or `cole\` in it, to test the announcers. `-Mod` tests a real mod
 folder in place of the rig's.
 
-Status (2026-12-24): written and checked against the recompiled code, compiled for Windows (syntax) and the TV shaders run on a
-still; not yet played.
+Status (2026-12-24): `lcm_check.ps1` PASS on Windows (six ~30 s CPU-vs-CPU matches, PHI @ ANA, stock roster): the files read,
+a theme's scorebug served by league, the 70s, 80s and 00s pictures on screen, a two-line pass called. Not looked at yet: a mod's own
+scorebugs, the announcer swap (needs Xbox 360 speech files), older decades with the mod's roster, the settings rows,
+intros and anthems, gear and hats.
