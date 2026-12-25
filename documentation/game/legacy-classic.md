@@ -27,7 +27,7 @@ skipped (`[lcm] <file>: line skipped: ...`) and the rest counts.
 | `anthems/anthems.ini` | `[anthems]` `<part of a team's name> = <country>`; the longest match wins | the game's choice, by art id |
 | `look/look.ini` | `off`, `70s`, `80s`, `00s` | the row starts at Off and has no By Decade |
 | `commentary/commentary.ini` | `emrick`, `thorne`, `cole`, or several (one is picked per match) | the row has no By Decade |
-| `commentary/<thorne\|cole>/audio/{speech,context}/pbp_eng_*` | a team's 14 speech files and its `pbp_eng_samples.sbs`, Xbox 360 versions | no Commentary Team row |
+| `commentary/<thorne\|cole>/audio/{speech,context}/pbp_eng_*` | a team's 14 speech files and its `pbp_eng_samples.sbs`; the PS3 bank works, its index files need converting | no Commentary Team row |
 
 ## The rows
 
@@ -86,7 +86,8 @@ the boot's loaders again (`sub_82D6AA38`, `sub_82D6AB40`, `sub_82D6AC58`). The f
 bigger team). The module definition gets the team's own stream path, and the stream pools are made only once. The step-by-step load
 asks for its files another way, so with another team they are loaded there at once.
 
-A PS3 speech file cannot be used: the bank and its tables are the console's own format.
+The sound bank (`pbp_eng_samples.sbs`) is the same on both consoles, so a PS3 one is used as it is. The index files beside it
+differ and have to be converted.
 
 ## Logs
 
@@ -106,5 +107,5 @@ folder in place of the rig's.
 
 Status (2026-12-24): `lcm_check.ps1` PASS on Windows (six ~30 s CPU-vs-CPU matches, PHI @ ANA, stock roster): the files read,
 a theme's scorebug served by league, the 70s, 80s and 00s pictures on screen, a two-line pass called. Not looked at yet: a mod's own
-scorebugs, the announcer swap (needs Xbox 360 speech files), older decades with the mod's roster, the settings rows,
+scorebugs, the announcer swap, older decades with the mod's roster, the settings rows,
 intros and anthems, gear and hats.
