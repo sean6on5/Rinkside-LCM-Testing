@@ -144,7 +144,7 @@ pub fn run(opts: &Options) -> Result<()> {
     if opts.out_dir.join(&manifest.port_exe).is_file() && !opts.out_dir.join(brand::INSTALL_MARKER).is_file()
         && !opts.out_dir.join(".nhl-legacy-install.incomplete").is_file()
     {
-        return Err(Error::new(Code::OutDirUnwritable, "that folder holds a RinkSide install; choose another one"));
+        return Err(Error::new(Code::OutDirRinkSide, ""));
     }
     std::fs::create_dir_all(&opts.out_dir).map_err(|_| Error::new(Code::OutDirUnwritable, opts.out_dir.display().to_string()))?;
     // Writability probe before committing to a multi-GB copy.

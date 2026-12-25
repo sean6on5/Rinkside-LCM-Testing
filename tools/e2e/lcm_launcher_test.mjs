@@ -163,15 +163,17 @@ const pad = async (...buttons) => { for (const b of buttons) {
   await js(`window.rig.buttons[${b}].pressed = true; await new Promise((r) => setTimeout(r, 90)); window.rig.buttons[${b}].pressed = false; await new Promise((r) => setTimeout(r, 140));`);
 } };
 const focus = () => js(`const e = document.activeElement; return e.id || e.dataset.page || e.textContent.trim();`);
-// Works towards a control with the D-pad, the way a player would: down the page, then up.
+// Works towards a control with the D-pad, the way a player would: up or down to its row, then along it.
 const go = async (id) => {
-  for (const d of [DOWN, UP]) for (let i = 0; i < 40; i++) {
+  await pad(DOWN);
+  for (let i = 0; i < 60; i++) {
     if ((await focus()) === id) return true;
-    const was = await focus();
-    await pad(d);
-    if ((await focus()) === was) { await pad(RIGHT); if ((await focus()) === id) return true; if ((await focus()) === was) break; }
+    await pad(await js(`const a = document.activeElement.getBoundingClientRect(), t = document.getElementById(${JSON.stringify(id)}).getBoundingClientRect();
+      if (t.top >= a.bottom) return ${DOWN};
+      if (t.bottom <= a.top) return ${UP};
+      return t.left > a.left ? ${RIGHT} : ${LEFT};`));
   }
-  return (await focus()) === id;
+  return false;
 };
 const connections = () => {
   // netstat lists every connection with its process: proto, local, remote, state, pid.
@@ -198,7 +200,7 @@ try {
   await js(`await window.__TAURI__.core.invoke("call", { action: "iso_edited", args: { text: ${JSON.stringify(path.join(theirs, "game"))} } });
     await window.__TAURI__.core.invoke("call", { action: "install", args: {} });`);
   s = await until((v) => !v.installing && v.install_failure);
-  step("won't install into one", !!s, s?.install_failure);
+  step("won't install into one", !!s?.install_failure.includes("RinkSide install"), s?.install_failure);
   await js(`await window.__TAURI__.core.invoke("call", { action: "install_to_edited", args: { text: ${JSON.stringify(ours)} } });`);
 
   // Install with the controller alone (the pickers answer from picks.txt).
