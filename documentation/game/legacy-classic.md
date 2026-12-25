@@ -83,7 +83,8 @@ The game loads the play-by-play speech module once, at boot (`sub_82D8BB40`), an
 stops the stream (`sub_82D88FD8`), removes the module and its files (`sub_82D6ABE8`, `sub_824AFAA8`, `sub_82D6AAB0`), and runs
 the boot's loaders again (`sub_82D6AA38`, `sub_82D6AB40`, `sub_82D6AC58`). The files come through one loader,
 `sub_82D8D030`, whose hook hands out the team's bytes from memory of our own (the game's audio heap has no room for a
-bigger team). The module definition gets the team's own stream path, and the stream pools are made only once. The step-by-step load
+bigger team). The boot's own loads are left alone and only copied, for a swap back to the game's announcers; a version that freed
+them and put copies in their place stuck the title screen after START. The module definition gets the team's own stream path, and the stream pools are made only once. The step-by-step load
 asks for its files another way, so with another team they are loaded there at once.
 
 The sound bank (`pbp_eng_samples.sbs`) is the same on both consoles, so a PS3 one is used as it is. The index files beside it
