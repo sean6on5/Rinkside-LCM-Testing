@@ -1,5 +1,8 @@
 # Launcher, installer, setup and release pipeline
 
+**In this fork the launcher is Legacy Classic: no server, its own folders and Setup. Read [lcm-launcher.md](lcm-launcher.md) first;
+this page describes RinkSide's pipeline.**
+
 This document covers everything that puts RinkSide on a player's PC and keeps it
 current: the Rust workspace `launcher` (launcher, setup, installer, shared
 core), the release packaging scripts (`tools/release/`, `tools/release/release.ps1`, `tools/release/stage.ps1`)
