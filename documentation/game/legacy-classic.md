@@ -87,7 +87,9 @@ bigger team). The module definition gets the team's own stream path, and the str
 asks for its files another way, so with another team they are loaded there at once.
 
 The sound bank (`pbp_eng_samples.sbs`) is the same on both consoles, so a PS3 one is used as it is. The index files beside it
-differ and have to be converted.
+differ (a platform tag, and smaller blank space in the event records) and are converted with
+`tools/content/commentary_ps3_to_x360.py`; on the stock PS3 set it gives the stock Xbox 360 files. Stream codecs: stock play-by-play 5,
+Thorne 9 (the Xbox 360 arena announcer's too), Cole 4 (EA-XAS, in no Xbox 360 speech or music bank looked at).
 
 ## Logs
 
