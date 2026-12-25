@@ -19,6 +19,8 @@ use rinkside_core::paths::guest_path;
 #[cfg(not(target_os = "macos"))]
 use rinkside_core::runner::{self, Runner};
 
+use rinkside_core::{brand, updater::is_payload_metadata};
+
 use crate::errors::{Code, Error, Result};
 use crate::manifest;
 use crate::progress::{stage, ProgressLine};
@@ -79,11 +81,6 @@ impl TreeSize {
     }
 }
 
-/// Payload files that are documentation or metadata, not part of the install.
-fn is_payload_metadata(name: &str) -> bool {
-    name == "manifest.toml" || name.ends_with(".md") || name.starts_with("README")
-}
-
 fn is_inside(inner: &Path, outer: &Path) -> bool {
     let canon = |p: &Path| {
         std::fs::canonicalize(p).unwrap_or_else(|_| {
@@ -141,6 +138,11 @@ pub fn run(opts: &Options) -> Result<()> {
     if opts.out_dir.exists() && std::fs::read_dir(&opts.out_dir).map_or(true, |mut d| d.next().is_some()) {
         return Err(Error::new(Code::OutDirUnwritable, "Choose an empty folder for the Mac installation"));
     }
+    if opts.out_dir.join(&manifest.port_exe).is_file() && !opts.out_dir.join(brand::INSTALL_MARKER).is_file()
+        && !opts.out_dir.join(".nhl-legacy-install.incomplete").is_file()
+    {
+        return Err(Error::new(Code::OutDirRinkSide, ""));
+    }
     if opts.input_is_folder && is_inside(&game_dir, &opts.input) {
         return Err(Error::new(Code::OutDirUnwritable, "the install destination is inside the input folder"));
     }
@@ -183,7 +185,7 @@ pub fn run(opts: &Options) -> Result<()> {
     drop(source); // closes the disc image
 
     // --- 2. The prebuilt port ---
-    stage(2, "Installing RinkSide");
+    stage(2, &format!("Installing {}", brand::NAME));
     println!("Installing the port binaries ...");
     let entries = std::fs::read_dir(&opts.payload_dir).map_err(|_| Error::new(Code::BadPayload, opts.payload_dir.display().to_string()))?;
     for e in entries.flatten() {
@@ -207,9 +209,12 @@ pub fn run(opts: &Options) -> Result<()> {
     #[cfg(not(target_os = "macos"))]
     unpack_archives(opts, &game_dir)?;
 
+    // Ours: the launcher uses only folders with it, so it never takes over a RinkSide install.
+    std::fs::write(opts.out_dir.join(brand::INSTALL_MARKER), &manifest.tool_version)
+        .map_err(|e| Error::new(Code::ExtractFailed, e.to_string()))?;
     std::fs::remove_file(&marker)
         .map_err(|e| Error::new(Code::ExtractFailed, e.to_string()))?;
-    println!("\nDone! Your NHL Legacy port is ready:\n  {}\nLaunch it from RinkSide.", exe.display());
+    println!("\nDone! Your NHL Legacy port is ready:\n  {}\nLaunch it from {}.", exe.display(), brand::NAME);
     Ok(())
 }
 

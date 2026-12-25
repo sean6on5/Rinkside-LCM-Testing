@@ -35,7 +35,10 @@ pub fn game_env(cfg: &Config) -> BTreeMap<String, String> {
     if !cfg.username.is_empty() {
         env.insert("NHL_PROFILE_ID".into(), cfg.id_name().to_string());
     }
-    env.insert("NHL_MATCH_SERVER".into(), cfg.server.clone());
+    // Without a server the game has nobody to report to or fetch from.
+    if !cfg.server.is_empty() {
+        env.insert("NHL_MATCH_SERVER".into(), cfg.server.clone());
+    }
     if !cfg.token.is_empty() {
         env.insert("NHL_ACCOUNT_TOKEN".into(), cfg.token.clone());
     }

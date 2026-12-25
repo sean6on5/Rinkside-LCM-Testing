@@ -60,6 +60,9 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<GameFile>) -> std::io::Result<()>
 impl Source {
     pub fn open(input: &Path, is_folder: bool) -> Result<Self> {
         if is_folder {
+            // An install's own folder holds the disc's files in game/.
+            let inner = input.join("game");
+            let input = if inner.join("default.xex").is_file() { inner.as_path() } else { input };
             if !input.is_dir() {
                 return Err(Error::new(Code::InputMissing, input.display().to_string()));
             }
@@ -116,6 +119,12 @@ impl Source {
             Source::Folder { root, .. } => {
                 let mut out = Vec::new();
                 walk(root, root, &mut out).map_err(|e| Error::new(Code::InputMissing, e.to_string()))?;
+                // The game folder of an install: only what came off the disc. The rest is
+                // unpacked again here, or is that install's packs and mods.
+                out.retain(|f| {
+                    let top = f.rel_path.split('/').next().unwrap_or("");
+                    !["_compiled", "_mods", "mods"].iter().any(|d| top.eq_ignore_ascii_case(d))
+                });
                 Ok(out)
             }
         }

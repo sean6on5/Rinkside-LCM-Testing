@@ -86,6 +86,7 @@ symbols with a quick grep before relying on them.
 | [servers/rust-port-benchmarks.md](servers/rust-port-benchmarks.md) | Official old-vs-new numbers for the Rust ports (match server, relay, data tools, Blaze): speed, CPU and memory, Windows and Linux |
 | [servers/rust-switch.md](servers/rust-switch.md) | Switching production to the Rust servers: what changes, what carries over, what was tested (the game on the Rust servers, live C# <-> Rust slot switches), order and rollback |
 | [servers/rust-linux.md](servers/rust-linux.md) | The Rust servers and tools on Linux: first Linux run of the harnesses, Windows/Linux code differences, glibc needed and the deploy build recipe |
+| [lcm-launcher.md](lcm-launcher.md) | Legacy Classic: this fork's own launcher and one-file Setup, what differs from RinkSide, packaging, E2E |
 | [launcher-and-release.md](launcher-and-release.md) | Rust launcher/setup/installer, C++ legacy tools, packs, self-update, release packaging and publishing |
 | [tools/card-art.md](tools/card-art.md) | How the player card backgrounds' pictures are made (Blender scenes, flat art, packing) |
 | [tools/python-tools.md](tools/python-tools.md) | The roughly 190 standalone scripts in `tools/`: what each reads and writes |

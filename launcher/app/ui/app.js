@@ -282,6 +282,7 @@
 
   // --- Frame: tabs, account, friends toggle, window buttons ---------------------
 
+  const bigSwitch = Switch($("#bigSwitch"), (on) => call("set_big_screen", { on }));
   const app = $("#app");
   const tabInk = $("#tabInk");
   let page = null;
@@ -332,7 +333,7 @@
     call("set_friends_open", { open });
   }
   function paintRail() {
-    app.classList.toggle("rail-closed", !(railOpen && page !== "Account"));
+    app.classList.toggle("rail-closed", !(railOpen && page !== "Account" && S && S.online));
   }
   $("#railToggle").addEventListener("click", () => setRail(!railOpen));
   $("#railClose").addEventListener("click", () => setRail(false));
@@ -352,6 +353,8 @@
   addEventListener("resize", () => { placeTabInk(); themeSeg.place(); });
 
   function renderFrame() {
+    document.documentElement.classList.toggle("no-server", !S.online);
+    app.classList.toggle("full", S.big_screen);
     const p = pendingPage || S.page;
     if (pendingPage && S.page === pendingPage) pendingPage = null;
     showPage(p);
@@ -378,6 +381,7 @@
 
     if (S.theme !== themePref) applyTheme(S.theme, null);
     themeSeg.set(S.theme);
+    bigSwitch.set(S.big_screen);
   }
 
   // --- Play ---------------------------------------------------------------------
@@ -407,11 +411,12 @@
     setText($("#playStatus"), !supported ? "Coming soon to Mac"
       : !S.installed ? "Not installed yet"
       : S.game_running ? "The game is running"
-      : S.classic_rosters ? "Ready, offline"
+      : S.classic_rosters && S.online ? "Ready, offline"
       : "Ready to play");
     setText($("#playLede"), !supported ? "NHL Legacy can't run on a Mac yet. Mac support is coming soon. Until then you can sign in, check your profile and keep up with friends here."
       : !S.installed ? "Install the game from your own disc to start playing."
       : S.classic_rosters && S.roster_mod_name ? `You're using custom rosters from ${S.roster_mod_name}.`
+      : S.classic_rosters && !S.online ? "You're on the original 2014-15 rosters. Pick a mod's rosters on the Install page to change them."
       : S.classic_rosters ? "You're on the original 2014-15 rosters. Switch to the current rosters on the Install page to play online."
       : !S.signed_in ? "Sign in to play ranked and friendly games online, or play offline without an account."
       : S.apple_silicon ? "In game, F1 opens performance settings. Press ⌘I to invite a friend."
@@ -425,7 +430,7 @@
     } else if (!S.installed) {
       b.push(["Install the game", "down", "go:Install", true]);
     } else if (S.classic_rosters) {
-      b.push([S.game_running ? "Running" : "Play offline", "play", "play_offline", !S.game_running && !S.launch_busy]);
+      b.push([S.game_running ? "Running" : S.launch_busy ? (S.update_busy ? "Updating..." : "Starting...") : S.online ? "Play offline" : "Play", "play", "play_offline", !S.game_running && !S.launch_busy]);
     } else {
       // Offline needs no account: the game on its own (exhibition, seasons, local play).
       // An update also holds Play (launch_busy), but nothing is starting.
@@ -474,8 +479,8 @@
 
     show($("#playHelp"), supported && S.installed);
     const report = $("#reportBtn");
-    report.disabled = !S.signed_in || S.report_busy;
-    setText(report, S.report_busy ? "Sending..." : "Report a problem");
+    report.disabled = S.online && (!S.signed_in || S.report_busy);
+    setText(report, !S.online ? "Open the game's logs" : S.report_busy ? "Sending..." : "Report a problem");
   }
   $("#playCta").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-act]");
@@ -502,7 +507,7 @@
     setVal(iso, S.iso_path);
     setVal(to, S.install_to);
     for (const el of [iso, to]) { el.disabled = S.installing; el.parentElement.classList.toggle("off", S.installing); }
-    $("#isoBrowse").disabled = S.installing;
+    $("#isoBrowse").disabled = $("#isoFolder").disabled = S.installing;
     $("#dirBrowse").disabled = S.installing;
 
     show($("#installGo"), !S.installing);
@@ -547,7 +552,7 @@
     show($("#rostersBusy"), S.rosters_busy);
     const rosterMods = (S.mods || []).filter((m) => m.has_rosters || m.roster_saves > 0);
     rebuild($("#rosMods"), JSON.stringify([rosterMods.map((m) => [m.id, m.name, m.roster_saves]), S.roster_mod, S.game_running]), () =>
-      rosterMods.map((m) => `<button type="button" class="radio" role="radio" data-roster-mod="${esc(m.id)}" aria-checked="${S.roster_mod === m.id}" ${S.game_running ? "disabled" : ""}><span class="ring"></span><span>${esc(m.name)} (${m.has_rosters ? "" : "roster save, "}offline only)</span></button>`).join(""));
+      rosterMods.map((m) => `<button type="button" class="radio" role="radio" data-roster-mod="${esc(m.id)}" aria-checked="${S.roster_mod === m.id}" ${S.game_running ? "disabled" : ""}><span class="ring"></span><span>${esc(m.name)} ${[m.has_rosters ? "" : "roster save", S.online ? "offline only" : ""].filter(Boolean).map((t, i) => (i ? ", " : " (") + t).join("")}${!m.has_rosters || S.online ? ")" : ""}</span></button>`).join(""));
     // Naming: asked right after a roster save is added, or on "Rename these rosters".
     const renameId = S.rename_prompt || rosRenaming;
     const renaming = rosterMods.find((m) => m.id === renameId);
@@ -568,12 +573,13 @@
       if (!held(r)) r.setAttribute("aria-checked", String(on));
     }
     const inUse = rosterMods.find((m) => m.id === S.roster_mod);
+    const offlineNote = S.online ? " Online play needs the current rosters, so the game starts offline." : "";
     setText($("#rostersNote"), S.roster_mod
       ? (inUse && !inUse.has_rosters
-        ? "A roster save: it's in your game saves, so load it in the game from your saved rosters. Online play needs the current rosters, so the game starts offline."
-        : "Custom rosters. Online play needs the current rosters, so the game starts offline.")
+        ? "A roster save: it's in your game saves, so load it in the game from your saved rosters." + offlineNote
+        : "Custom rosters." + offlineNote)
       : S.classic_rosters
-      ? "The game's original players and teams, as on the disc. Online play needs the current rosters, so the game starts offline."
+      ? "The game's original players and teams, as on the disc." + offlineNote
       : "RinkSide keeps them up to date on start and before every game, so everyone online plays with the same rosters.");
     const now = $("#rostersNow");
     show(now, !S.classic_rosters);
@@ -631,6 +637,7 @@
   $("#isoPath").addEventListener("input", (e) => call("iso_edited", { text: e.target.value }));
   $("#installTo").addEventListener("input", (e) => call("install_to_edited", { text: e.target.value }));
   $("#isoBrowse").addEventListener("click", () => call("choose_iso"));
+  $("#isoFolder").addEventListener("click", () => call("choose_game_folder"));
   $("#dirBrowse").addEventListener("click", () => call("choose_install_folder"));
   $("#installBtn").addEventListener("click", () => call("install"));
   $("#logToggle").addEventListener("click", () => { logOpen = !logOpen; render(); });
@@ -832,7 +839,7 @@
         return `<div class="row compact music-row" data-slots='${ids}' data-index="${s0.index}">
           <div class="txt"><b>${esc(now)}</b><small>${esc(sub)}</small></div>
           <button type="button" class="btn ghost small" data-music-play ${busy ? "disabled" : ""}>Play</button>
-          ${changed ? `<button type="button" class="btn ghost small" data-music-play-disc ${busy ? "disabled" : ""}>Play RinkSide's</button>` : ""}
+          ${changed ? `<button type="button" class="btn ghost small" data-music-play-disc ${busy ? "disabled" : ""}>Play the original</button>` : ""}
           <button type="button" class="btn line small" data-music-pick ${locked ? "disabled" : ""}>Replace</button>
           ${changed ? `<button type="button" class="btn ghost small danger" data-music-restore ${locked ? "disabled" : ""}>Restore</button>` : ""}
         </div>`;
@@ -1317,7 +1324,7 @@
     if (!S.apple_silicon) return;
     const hint = (id, text) => setText($(id).closest(".row").querySelector("small"), text);
     setText($("#gfxSec .muted"), "Changes apply the next time you start the game from the launcher.");
-    hint("#selFps", "Limits rendering in offline and RinkSide online games. Try 60 fps for smoother frame pacing. Direct Play uses its own timing.");
+    hint("#selFps", "Limits rendering in games. Try 60 fps for smoother frame pacing. Direct Play uses its own timing.");
     hint("#vsyncSwitch", "Sync the picture to your display to reduce tearing. Turning this off may reduce input delay.");
     hint("#selDisplay", "Borderless fills the current desktop. Fullscreen opens the game in its own macOS Space.");
     setText($("#selSize").closest(".row").querySelector("b"), "Window size (points)");
@@ -1372,11 +1379,12 @@
       setVal($("#protonDir"), S.proton_dir);
     }
 
-    setText($("#verTitle"), "RinkSide " + S.version);
+    setText($("#verTitle"), S.app_name + " " + S.version);
     setText($("#verNote"), S.update_note !== "" ? S.update_note
+      : !S.online ? "To update, run a newer Setup. It keeps your game, mods and saves."
       : S.packaged ? "Checks the server for a new release." : "A development build: it doesn't update itself.");
     const up = $("#updateBtn");
-    show(up, S.packaged);
+    show(up, S.packaged && S.online);
     up.disabled = S.update_busy || S.game_running;
     setText($("#updateBtnText"), S.update_busy ? "Checking..." : "Check for updates");
     show($("#autoRow"), S.packaged);

@@ -16,6 +16,7 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 use rinkside_core::audio_devices;
 use rinkside_core::config::Config;
 use rinkside_core::game_settings::GameSettings;
+use rinkside_core::brand;
 use rinkside_core::http::{self, Body, HttpResult};
 use rinkside_core::runner::{self, Runner};
 use rinkside_core::{launch, launcher_log, mods, mover, music, packs, paths, roster_saves, updater};
@@ -316,7 +317,9 @@ impl App {
         }
         let view = View {
             page,
-            friends_open: true,
+            online: brand::ONLINE,
+            app_name: brand::NAME.into(),
+            friends_open: brand::ONLINE,
             theme: cfg.theme.clone(),
             server: cfg.server.clone(),
             version: updater::release_version(&exe_dir),
@@ -723,6 +726,14 @@ impl App {
             let app_dir = self.exe_dir.clone();
             self.update.run(move || updater::check_mac_release(&server, &app_dir));
         }
+        // No server: the release this launcher came with, onto the game.
+        if !brand::ONLINE {
+            if self.cfg.installed() {
+                let (app_dir, install, progress) = (self.exe_dir.clone(), self.install_path(), Arc::clone(&self.update_progress));
+                self.update.run(move || updater::apply_payload(&app_dir, &install, paths::config_dir().join("hashes.json"), &progress));
+            }
+            return;
+        }
         #[cfg(not(target_os = "macos"))]
         {
             let (server, token) = (self.cfg.server.clone(), self.cfg.token.clone());
@@ -758,7 +769,7 @@ impl App {
                     };
                     return;
                 }
-                self.update_note = if u.changed > 0 { format!("Updated to {}", u.version) } else { "Up to date".into() };
+                self.update_note = if u.changed > 0 && !brand::ONLINE { format!("Game updated to {}", u.version) } else if u.changed > 0 { format!("Updated to {}", u.version) } else { "Up to date".into() };
                 if u.changed > 0 {
                     let note = self.update_note.clone();
                     self.toast(note);
@@ -1184,7 +1195,7 @@ impl App {
             .view
             .music_slots
             .get(index)
-            .map(|s| if disc { format!("{} (RinkSide's)", s.base_song) } else { s.song.clone() })
+            .map(|s| if disc { format!("{} (original)", s.base_song) } else { s.song.clone() })
             .unwrap_or_default();
         self.view.music_status = "Getting the song ready to play...".into();
         self.music_job.run(move || {
@@ -1336,7 +1347,7 @@ impl App {
             mods::remove_mods(&install);
             music::set_music_under(&install, &under)?;
             music::replace_slots(&install, &changes)?;
-            Ok(MusicDone::Written("Back to RinkSide's song".into(), music::list_slots(&install)?))
+            Ok(MusicDone::Written("Back to the original song".into(), music::list_slots(&install)?))
         });
     }
 
@@ -1437,7 +1448,7 @@ impl App {
         }
         let from = self.install_path();
         if self.exe_dir.starts_with(&from) {
-            self.toast("RinkSide is inside the game folder; move it with File Explorer instead");
+            self.toast(format!("{} is inside the game folder; move it with File Explorer instead", brand::NAME));
             return;
         }
         let to = mover::target_for(&from, chosen);
@@ -1477,7 +1488,7 @@ impl App {
             self.cfg.install_dir = install_to;
             self.cfg.last_iso = self.view.iso_path.clone();
             self.cfg.save();
-            self.toast("Installed. Checking for the latest rosters…");
+            self.toast(if brand::ONLINE { "Installed. Checking for the latest rosters…" } else { "Installed" });
             self.view.page = "Play".into();
             self.sync_rosters_now();
             self.start_art_sync();
@@ -1507,7 +1518,7 @@ impl App {
         }
         if let Some(feature) = missing_cpu_feature() {
             self.toast(format!(
-                "This PC's processor lacks {feature}, which RinkSide needs (Intel Haswell, AMD Excavator or newer)."
+                "This PC's processor lacks {feature}, which the game needs (Intel Haswell, AMD Excavator or newer)."
             ));
             return;
         }
@@ -1612,7 +1623,7 @@ impl App {
                     id if id.is_empty() => "the game's own 2014-15 rosters".to_string(),
                     id => format!("custom rosters from {}", self.mod_name(&id)),
                 };
-                self.toast(format!("Game started offline with {rosters}"));
+                self.toast(format!("Game started with {rosters}"));
             }
             Err(e) => self.toast(e),
         }
@@ -1858,6 +1869,14 @@ impl App {
             self.toast("Finishing the DLL diagnosis before sending your report...");
             return;
         }
+        if !brand::ONLINE {
+            // Nobody to send it to: the folder with the game's logs and crash reports, or before
+            // there is a game, the launcher's own log.
+            let logs = self.install_path().join("logs");
+            let dir = if self.cfg.installed() && logs.is_dir() { logs } else { paths::config_dir().join("logs") };
+            open_url(&dir.to_string_lossy());
+            return;
+        }
         if self.report.busy() || self.cfg.token.is_empty() {
             return;
         }
@@ -1934,6 +1953,9 @@ impl App {
     /// The Play page's live line: open drop-ins first, then who's searching, then the
     /// games being played. Polled every 15 s while the page is up.
     fn poll_lobbies(&mut self, on_page: bool, every: Duration) {
+        if !brand::ONLINE {
+            return;
+        }
         if on_page && !self.lobbies.busy() && self.lobbies_at.map(|t| t.elapsed() > every).unwrap_or(true) {
             let work = self.api("GET", "/api/lobbies".into(), None);
             self.lobbies.run(work);
@@ -2083,7 +2105,7 @@ impl App {
 
     fn runner_note(&self) -> String {
         match runner::resolve(&self.cfg.runner, &self.cfg.proton_dir) {
-            None => "No Proton or wine found. Install Steam (with any Proton from its library) or wine, then restart RinkSide.".into(),
+            None => "No Proton or wine found. Install Steam (with any Proton from its library) or wine, then start this launcher again.".into(),
             Some(Runner::Proton { proton, .. }) => format!("Uses {}", proton.display()),
             Some(r) => format!("Uses {}", r.label()),
         }
@@ -2135,6 +2157,15 @@ impl App {
                 }
             }
             "gmc_roster_refresh" => self.view.gmc_roster_saves = gmc_roster::roster_saves(&self.cfg.save_dir()),
+            "choose_game_folder" => self.pick("iso", "Choose a folder with the game's files (default.xex)", true, false),
+            "set_big_screen" => {
+                self.cfg.big_screen = Some(flag("on"));
+                self.cfg.save();
+                self.view.big_screen = flag("on");
+                if let Some(h) = self.handle.clone() {
+                    show_big_screen(h, self.cfg.big_screen, None);
+                }
+            }
             "choose_iso" => self.pick("iso", "Choose your NHL Legacy disc image", false, true),
             "choose_install_folder" => self.pick("dir", "Choose where to install the game", true, false),
             "browse_runner" => self.pick("runner", "Choose a Proton 'proton' script or a 'wine' program", false, false),
@@ -2170,13 +2201,15 @@ impl App {
                     self.toast("Wait for RinkSide to finish before changing folders");
                     return;
                 }
-                if paths::complete_install(Path::new(&dir)) {
+                if paths::complete_install(Path::new(&dir)) && !paths::our_install(Path::new(&dir)) {
+                    self.toast("That's a RinkSide install. To copy its game files, choose it as your game above, then Install");
+                } else if paths::complete_install(Path::new(&dir)) {
                     self.cfg.install_dir = dir.clone();
                     self.cfg.save();
                     self.view.page = "Play".into();
                     self.toast(format!("Using {dir}"));
                     // It may hold an older game program than this release's.
-                    if self.cfg.auto_update {
+                    if self.cfg.auto_update || !brand::ONLINE {
                         self.start_update();
                     }
                 } else {
@@ -2197,13 +2230,14 @@ impl App {
                 }
             }
             "set_classic_rosters" => {
-                let on = flag("on");
+                let on = flag("on") || !brand::ONLINE;
                 self.cfg.classic_rosters = on;
                 self.cfg.roster_mod.clear();
                 self.cfg.save();
                 self.apply_pack_choices();
                 let waiting = self.packs_changed;
                 self.toast(match (on, waiting) {
+                    (true, false) if !brand::ONLINE => "Using the original 2014-15 rosters",
                     (true, false) => "Using the original 2014-15 rosters - offline only",
                     (true, true) => "Switching to the 2014-15 rosters once the download or game finishes",
                     (false, _) => "Using the 2026-27 rosters",
@@ -2319,13 +2353,13 @@ impl App {
                     self.music_job.run(move || {
                         mods::remove_mods(&install);
                         music::restore_all(&install)?;
-                        Ok(MusicDone::Written("All songs are back to RinkSide's".into(), music::list_slots(&install)?))
+                        Ok(MusicDone::Written("All songs are back to the originals".into(), music::list_slots(&install)?))
                     });
                 }
             }
             "music_choose_sx" => self.pick_file("sx", "Choose sx.exe (EA Sound eXchange)", "sx.exe", &["exe"]),
 
-            "play_online" => self.start_game(true),
+            "play_online" => self.start_game(brand::ONLINE),
             "play_offline" => self.start_game(false),
             "report_problem" => self.report_problem(),
 
@@ -2568,7 +2602,7 @@ impl App {
                 let secs = st.started.map(|t| t.elapsed().as_secs()).unwrap_or(0);
                 let item = if st.item.is_empty() { String::new() } else { format!("{}   ", st.item) };
                 self.view.install_detail =
-                    format!("{item}{}:{:02} elapsed - keep RinkSide open until it says you're ready", secs / 60, secs % 60);
+                    format!("{item}{}:{:02} elapsed - keep this window open until it says you're ready", secs / 60, secs % 60);
             }
             if self.view.install_log.len() != st.log.len() {
                 self.view.install_log = st.log.clone();
@@ -3224,8 +3258,35 @@ pub fn call(app: tauri::State<'_, Shared>, action: String, args: Option<Value>) 
 }
 
 /// Starts the tick: every 100 ms, the view goes to the window when it changed.
+/// The launcher over the whole screen and drawn larger, or back in its window. `picked` None:
+/// on when the screen is too small for the window (a handheld), which `app`'s view is told.
+/// On its own thread and never with the app locked: a window call waits for the main thread,
+/// which may itself be waiting for the app (a command from the page).
+fn show_big_screen(handle: AppHandle, picked: Option<bool>, app: Option<Shared>) {
+    std::thread::spawn(move || {
+        let Some(w) = handle.get_webview_window("main") else { return };
+        let monitor = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten());
+        let Some(size) = monitor.map(|m| m.size().to_logical::<f64>(m.scale_factor())) else { return };
+        let on = picked.unwrap_or(size.height < 800.0 || size.width < 1200.0);
+        if on || picked.is_some() {
+            let _ = w.set_fullscreen(on);
+            // The page is laid out for the window's 1200 x 740.
+            let zoom = if on { (size.width / 1200.0).min(size.height / 740.0).clamp(1.0, 3.0) } else { 1.0 };
+            let _ = w.set_zoom(zoom);
+        }
+        if let Some(app) = app {
+            app.lock().unwrap().view.big_screen = on;
+        }
+    });
+}
+
 pub fn start(handle: AppHandle, app: Shared) {
-    app.lock().unwrap().handle = Some(handle.clone());
+    let big_screen = {
+        let mut a = app.lock().unwrap();
+        a.handle = Some(handle.clone());
+        a.cfg.big_screen
+    };
+    show_big_screen(handle.clone(), big_screen, Some(Arc::clone(&app)));
     let h = handle.clone();
     std::thread::spawn(move || {
         let mut last = View::default();

@@ -116,7 +116,9 @@ pub fn start(state: &Arc<Mutex<InstallState>>, builder: PathBuf, iso: String, di
     let state = Arc::clone(state);
     std::thread::spawn(move || {
         let mut cmd = Command::new(&builder);
-        cmd.args(["install", "--iso", &iso, "--out", &dir]);
+        // A folder: the game's files already copied off the disc (another install's, say).
+        let from = if std::path::Path::new(&iso).is_dir() { "--from" } else { "--iso" };
+        cmd.args(["install", from, &iso, "--out", &dir]);
         if cfg!(target_os = "linux") {
             cmd.args(["--runner", &runner]);
         }

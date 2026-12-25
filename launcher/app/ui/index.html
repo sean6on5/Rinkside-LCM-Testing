@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RinkSide</title>
+<title>Legacy Classic</title>
 <link rel="stylesheet" href="styles.css">
 <script src="theme-boot.js"></script>
 </head>
@@ -18,13 +18,13 @@
 <div class="app" id="app">
   <header class="bar" data-tauri-drag-region>
     <div class="brand" data-tauri-drag-region>
-      <img src="assets/logo.svg" alt="" width="28" height="28" data-tauri-drag-region>
-      <span data-tauri-drag-region>RinkSide</span>
+      <img src="assets/legacy-classic.svg" alt="" width="28" height="28" data-tauri-drag-region>
+      <span data-tauri-drag-region>Legacy Classic</span>
     </div>
     <nav class="tabs" id="tabs" aria-label="Pages">
       <button type="button" data-page="Play" data-label="Play">Play</button>
-      <button type="button" data-page="Lobbies" data-label="Lobbies">Lobbies</button>
-      <button type="button" data-page="Profile" data-label="Profile">Profile</button>
+      <button type="button" data-online data-page="Lobbies" data-label="Lobbies">Lobbies</button>
+      <button type="button" data-online data-page="Profile" data-label="Profile">Profile</button>
       <button type="button" data-page="Install" data-label="Install">Install</button>
       <button type="button" data-page="Mods" data-label="Mods">Mods</button>
       <button type="button" data-page="Music" data-label="Music">Music</button>
@@ -33,9 +33,9 @@
     </nav>
     <div class="grow" data-tauri-drag-region></div>
     <div class="activity" id="activity" hidden><span class="spinbar" aria-hidden="true"></span><b id="activityPct"></b><span id="activityText"></span></div>
-    <button type="button" class="coffee" id="coffeeBtn" title="Support RinkSide on Ko-fi"><i data-i="coffee"></i><span>Buy us a coffee</span></button>
-    <button type="button" class="chip" id="accountChip"></button>
-    <button type="button" class="iconbtn rail-toggle" id="railToggle" aria-label="Friends" title="Friends">
+    <button type="button" data-online class="coffee" id="coffeeBtn" title="Support RinkSide on Ko-fi"><i data-i="coffee"></i><span>Buy us a coffee</span></button>
+    <button type="button" data-online class="chip" id="accountChip"></button>
+    <button type="button" data-online class="iconbtn rail-toggle" id="railToggle" aria-label="Friends" title="Friends">
       <i data-i="users"></i><span class="badge" id="railBadge" hidden></span>
     </button>
     <div class="caption">
@@ -67,12 +67,12 @@
             </button>
           </div>
           <div class="play-foot" id="playHelp" hidden>
-            <ol class="mini-steps" aria-label="Finding a game">
+            <ol data-online class="mini-steps" aria-label="Finding a game">
               <li><b>1</b>Play online</li>
               <li><b>2</b>Online Versus</li>
               <li><b>3</b>Ranked Quick Match, or play a friend</li>
             </ol>
-            <button type="button" class="btn ghost small" id="reportBtn" title="After closing the game, sends its log to the server admins so they can see what went wrong.">Report a problem</button>
+            <button type="button" class="btn ghost small" id="reportBtn">Report a problem</button>
           </div>
         </div>
       </section>
@@ -192,10 +192,11 @@
                 <span class="num">1</span>
                 <div>
                   <h3>Your game disc</h3>
-                  <p class="fine">A raw .iso dump of your NHL Legacy disc. It's checked against the supported version first.</p>
+                  <p class="fine">A raw .iso dump of your NHL Legacy disc, or a folder with the game's files, such as a RinkSide install (copied, never changed). It's checked against the supported version first.</p>
                   <div class="field-row">
                     <label class="field"><i data-i="disc"></i><input id="isoPath" placeholder="Choose your .iso" spellcheck="false" autocomplete="off"></label>
                     <button type="button" class="btn" id="isoBrowse">Browse</button>
+                    <button type="button" class="btn line" id="isoFolder">Folder</button>
                   </div>
                 </div>
               </li>
@@ -212,7 +213,7 @@
               </li>
             </ol>
             <div class="install-go" id="installGo">
-              <p class="fine">Copies the game off your disc, sets up RinkSide, then unpacks the game's archives. Usually a few minutes.</p>
+              <p class="fine">Copies the game off your disc, adds our version of it, then unpacks the game's archives. Usually a few minutes.</p>
               <button type="button" class="block" id="installBtn"><span id="installBtnText">Install</span><i data-i="down"></i></button>
             </div>
             <div class="install-run" id="installRun" hidden>
@@ -234,7 +235,7 @@
             <div>
               <div class="sec-head"><h2>Current install</h2><span class="state" id="instState"></span></div>
               <p class="path" id="instPath" hidden><i data-i="folder"></i><span id="instPathText"></span></p>
-              <p class="body-text" id="instNone">Install from your disc above, or point RinkSide at a folder you installed before.</p>
+              <p class="body-text" id="instNone">Install from your disc above, or point the launcher at a folder it installed before.</p>
               <p class="fine">Moved the game? Put its folder (the one containing the game folder) in the install location box, then use that folder.</p>
               <div class="btn-row">
                 <button type="button" class="btn line small" id="useFolder">Use that folder</button>
@@ -244,8 +245,8 @@
             <div id="rostersBox" hidden>
               <div class="sec-head"><h2>Rosters</h2><span class="tag live" id="rostersBusy" hidden>Updating</span></div>
               <div class="radios" role="radiogroup" aria-label="Rosters">
-                <button type="button" class="radio" id="rosNew" role="radio"><span class="ring"></span><span>2026-27 rosters (needed to play online)</span></button>
-                <button type="button" class="radio" id="rosOld" role="radio"><span class="ring"></span><span>Original 2014-15 rosters instead (offline only)</span></button>
+                <button type="button" data-online class="radio" id="rosNew" role="radio"><span class="ring"></span><span>2026-27 rosters (needed to play online)</span></button>
+                <button type="button" class="radio" id="rosOld" role="radio"><span class="ring"></span><span>Original 2014-15 rosters</span></button>
                 <div class="radios" id="rosMods"></div>
               </div>
               <div class="btn-row">
@@ -271,7 +272,7 @@
                 <div class="row compact"><div class="txt"><b>Your GM Connected leagues</b><small>The leagues you're the commissioner of. One nobody advances for 90 days is deleted by the server.</small></div></div>
                 <div id="gmcLeaguesList"></div>
               </div>
-              <button type="button" class="btn line small" id="rostersNow"><i data-i="refresh"></i><span>Update now</span></button>
+              <button type="button" data-online class="btn line small" id="rostersNow"><i data-i="refresh"></i><span>Update now</span></button>
             </div>
           </div>
         </div>
@@ -281,7 +282,7 @@
       <section class="page" data-page="Mods" hidden>
         <div class="inner">
           <h1 class="title">Mods</h1>
-          <p class="lede">Your own game files on top of RinkSide's. Switch mods on or off and set their order: when two mods change the same file, the lower one wins. They go into the game when you press Play.</p>
+          <p class="lede">Your own game files on top of the game's. Switch mods on or off and set their order: when two mods change the same file, the lower one wins. They go into the game when you press Play.</p>
           <p class="body-text" id="modsNoInstall">Install the game first, then add mods here.</p>
           <div id="modsBox">
             <div class="btn-row">
@@ -295,7 +296,7 @@
               <div id="modsList"></div>
               <p class="fine" id="modsEmpty">No mods yet. A mod is a folder with the game's own folders inside (db, fe, rendering, audio ...) holding the files it replaces, like the Xbox 360 files the PS3-to-360 converter writes.</p>
             </section>
-            <p class="fine">A mod's rosters (its db folder) are used only when you pick them on the Install page's Rosters card, or with "Use its rosters" here. While any mod is on, the game plays offline: online, everyone has to run the same files. Switch your mods off to play online.</p>
+            <p class="fine">A mod's rosters (its db folder) are used only when you pick them on the Install page's Rosters card, or with "Use its rosters" here.</p>
           </div>
         </div>
       </section>
@@ -340,7 +341,7 @@
             <section class="sec">
               <h2>Tools</h2>
               <div class="row">
-                <div class="txt"><b>RinkSide's songs</b><small>Takes all your songs out (the My music mod) and goes back to RinkSide's music. Your .wav and .sps files aren't touched.</small></div>
+                <div class="txt"><b>Original songs</b><small>Takes all your songs out (the My music mod) and goes back to the original music. Your .wav and .sps files aren't touched.</small></div>
                 <button type="button" class="btn line small danger" id="musicRestoreAll">Restore all</button>
               </div>
             </section>
@@ -395,6 +396,10 @@
               <div class="txt"><b>Theme</b><small>System follows your Windows, macOS or desktop setting.</small></div>
               <div class="seg" id="themeSeg" role="radiogroup" aria-label="Theme"></div>
             </div>
+            <div class="row">
+              <div class="txt"><b>Big screen</b><small>Fills the screen and makes everything larger, for a TV or a handheld.</small></div>
+              <button type="button" class="switch" id="bigSwitch" aria-label="Big screen"></button>
+            </div>
           </section>
 
           <section class="sec" id="gfxSec" hidden>
@@ -415,18 +420,18 @@
             <h2>On-screen counter</h2>
             <p class="muted">The frame rate readout in a corner of the game. F2 shows or hides it in the game.</p>
             <div class="row"><div class="txt"><b>FPS</b><small>Frames shown on screen.</small></div><button type="button" class="switch" id="hudFpsSwitch" aria-label="FPS counter"></button></div>
-            <div class="row"><div class="txt"><b>Ping</b><small>To the server, or to the other player in a peer-to-peer match. Shows when you're playing online.</small></div><button type="button" class="switch" id="hudPingSwitch" aria-label="Ping"></button></div>
+            <div class="row" data-online><div class="txt"><b>Ping</b><small>To the server, or to the other player in a peer-to-peer match. Shows when you're playing online.</small></div><button type="button" class="switch" id="hudPingSwitch" aria-label="Ping"></button></div>
             <div class="row"><div class="txt"><b>Position</b><small>The corner of the screen it sits in.</small></div><div id="selHudCorner"></div></div>
             <div class="row"><div class="txt"><b>Background box</b><small>A dark box behind the text.</small></div><button type="button" class="switch" id="hudBoxSwitch" aria-label="Background box"></button></div>
             <div class="row"><div class="txt"><b>Frame details</b><small>The slowest frame and the game's own frame rate.</small></div><button type="button" class="switch" id="hudDetailsSwitch" aria-label="Frame details"></button></div>
           </section>
 
-          <section class="sec" id="goalSec" hidden>
+          <section data-online class="sec" id="goalSec" hidden>
             <h2>Goal cards</h2>
             <div class="row"><div class="txt"><b>Show goal cards</b><small>The card over the player who scores in EASHL. Only your screen changes.</small></div><button type="button" class="switch" id="goalCardsSwitch" aria-label="Show goal cards"></button></div>
           </section>
 
-          <section class="sec" id="voiceSec" hidden>
+          <section data-online class="sec" id="voiceSec" hidden>
             <h2>Voice chat</h2>
             <p class="muted">Talk with the other players of an online game. Open mic, push to talk and volumes are in the game's F1 menu.</p>
             <div class="row"><div class="txt"><b>Voice chat</b><small>Off: you don't hear the others and your microphone is never used.</small></div><button type="button" class="switch" id="voiceSwitch" aria-label="Voice chat"></button></div>
@@ -479,13 +484,13 @@
               <div class="txt"><b id="verTitle"></b><small id="verNote"></small></div>
               <button type="button" class="btn line small" id="updateBtn" hidden><i data-i="refresh"></i><span id="updateBtnText">Check for updates</span></button>
             </div>
-            <div class="row" id="autoRow" hidden>
+            <div data-online class="row" id="autoRow" hidden>
               <div class="txt"><b>Update automatically</b><small>Install the server's release when RinkSide starts. Off keeps a build you copied in yourself.</small></div>
               <button type="button" class="switch" id="autoSwitch" aria-label="Update automatically"></button>
             </div>
           </section>
 
-          <section class="sec">
+          <section class="sec" data-online>
             <h2>Account</h2>
             <div class="row">
               <div class="txt"><b id="acctRowTitle"></b><small id="acctRowNote"></small></div>
@@ -527,14 +532,14 @@
 
           <section class="sec">
             <h2>About</h2>
-            <div class="row"><div class="txt"><b>RinkSide</b><small>The RinkSide launcher. Its interface is built with Tauri.</small></div></div>
+            <div class="row"><div class="txt"><b>Legacy Classic</b><small>A fork of RinkSide for the Legacy Classic Mod, made from the RinkSide team's launcher and game port. It is not RinkSide and never contacts its server. Built with Tauri.</small></div></div>
           </section>
         </div>
       </section>
     </main>
 
     <!-- Friends, down the right side -->
-    <aside class="rail" id="rail" aria-label="Friends">
+    <aside data-online class="rail" id="rail" aria-label="Friends">
       <div class="rail-head">
         <div><h2>Friends</h2><p class="fine" id="railCount"></p></div>
         <button type="button" class="iconbtn" id="railRefresh" aria-label="Refresh" title="Refresh"><i data-i="refresh"></i></button>
@@ -556,5 +561,6 @@
 </div>
 <script src="banners.js"></script>
 <script src="app.js"></script>
+<script src="pad.js"></script>
 </body>
 </html>

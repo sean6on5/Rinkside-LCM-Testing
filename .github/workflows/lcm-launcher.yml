@@ -1,0 +1,63 @@
+# Legacy Classic's launcher, Setup and installer on Windows: build, the E2E of the whole
+# way from Setup to an update (tools/e2e/lcm_launcher_test.mjs), and the three programs as an
+# artifact for tools/release/package_lcm.ps1. Never the game: that is built by hand and stays private.
+name: Legacy Classic launcher
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["launcher/**", "tools/release/package_lcm.ps1", "tools/release/README.lcm.txt", "tools/e2e/lcm_launcher*", "tools/e2e/lcm_launcher/**", ".github/workflows/lcm-launcher.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            launcher/target
+          key: lcm-launcher-${{ hashFiles('launcher/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: lcm-launcher-${{ hashFiles('launcher/Cargo.lock') }}-
+      # The debugging port the E2E drives the window through: WebView2 takes it from the
+      # environment only when it isn't run by an administrator, from the machine's policy always.
+      - name: Let the E2E reach the window
+        shell: pwsh
+        run: |
+          $k = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+          New-Item -Force $k | Out-Null
+          New-ItemProperty -Force $k -Name "LegacyClassic.exe" -Value "--remote-debugging-port=9341" | Out-Null
+      - name: Build
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File launcher/build.ps1
+      - name: E2E
+        shell: pwsh
+        run: node tools/e2e/lcm_launcher_test.mjs launcher/target/release "$env:RUNNER_TEMP/lcm launcher"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e
+          path: |
+            ${{ runner.temp }}/lcm launcher/result.txt
+            ${{ runner.temp }}/lcm launcher/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-programs
+          retention-days: 7
+          path: |
+            launcher/target/release/rinkside.exe
+            launcher/target/release/rinkside-setup.exe
+            launcher/target/release/nhl-legacy-builder.exe

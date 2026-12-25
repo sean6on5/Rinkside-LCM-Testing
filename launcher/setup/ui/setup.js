@@ -64,7 +64,10 @@
   $("#install").addEventListener("click", () => call("install"));
   $("#cancel").addEventListener("click", () => call("cancel"));
   $("#again").addEventListener("click", () => call("show_form"));
-  $("#open").addEventListener("click", () => call("open_installed"));
+  $("#open").addEventListener("click", () => call(isUpdate() ? "update" : "open_installed"));
+
+  // A Setup with another release than the installed one is there to update it.
+  const isUpdate = () => S && S.version !== "" && S.version !== S.installed_version;
 
   function setSwitch(el, on, enabled) {
     el.disabled = !enabled;
@@ -99,6 +102,11 @@
     setText($("#installText"), S.error ? "Try again" : "Install");
     $("#install").disabled = !S.folder.trim();
 
+    setText($("#readyTitle"), isUpdate() ? `Update ${S.app_name}` : `${S.app_name} is installed`);
+    setText($("#readyText"), isUpdate()
+      ? `Version ${S.installed_version} is in this folder. This Setup has ${S.version}. Your game, mods and saves stay.`
+      : `Version ${S.installed_version} is in this folder.`);
+    setText($("#openText"), isUpdate() ? `Update to ${S.version}` : "Open");
     setText($("#installedAt"), S.installed_at);
     $("#installedAt").title = S.installed_at;
   }

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "RinkSide Setup",
+  "productName": "Legacy Classic Setup",
   "version": "0.9.0",
-  "identifier": "org.rinkside.setup",
+  "identifier": "org.legacyclassic.setup",
   "build": {
     "frontendDist": "ui"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "RinkSide Setup",
+        "title": "Legacy Classic Setup",
         "width": 640,
         "height": 560,
         "resizable": false,

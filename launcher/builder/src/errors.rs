@@ -10,6 +10,7 @@ pub enum Code {
     BadPayload,
     DiskFull,
     OutDirUnwritable,
+    OutDirRinkSide,
     ExtractFailed,
 }
 
@@ -49,6 +50,7 @@ impl Error {
             Code::OutDirUnwritable => {
                 "Cannot write to the install destination (permission denied or the folder is in use)."
             }
+            Code::OutDirRinkSide => "That folder holds a RinkSide install. Choose another folder to install into.",
             Code::ExtractFailed => {
                 "Copying game files failed partway through. The install is incomplete - re-run the \
                  builder to retry."
