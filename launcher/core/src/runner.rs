@@ -63,6 +63,9 @@ impl Runner {
                 c.env("WINEPREFIX", paths::prefix_dir().join("pfx"));
                 // No "install Mono/Gecko?" dialogs on the first start.
                 c.env("WINEDLLOVERRIDES", "mscoree,mshtml=");
+                // Ubuntu 24.04's wine 9.0 crashes at its start when this is set ("free(): invalid
+                // pointer"). Programs under wine use the prefix's own temporary folder.
+                c.env_remove("TMPDIR");
                 c
             }
         };

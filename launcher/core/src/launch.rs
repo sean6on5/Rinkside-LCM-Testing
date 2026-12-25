@@ -74,9 +74,10 @@ pub fn start_game(cfg: &Config, env: &BTreeMap<String, String>) -> Result<Child,
 
 /// What an AppImage's startup sets just for itself: the AppImage runtime
 /// (APPIMAGE, APPDIR, ARGV0, OWD) and linuxdeploy's GTK hook, which point GTK
-/// and GLib at the copies inside it. Removed for the programs it starts.
+/// and GLib at the copies inside it, and PWD (the folder AppRun changed into).
+/// Removed for the programs it starts.
 const APPIMAGE_VARS: &[&str] = &[
-    "APPIMAGE", "APPDIR", "ARGV0", "OWD",
+    "APPIMAGE", "APPDIR", "ARGV0", "OWD", "PWD",
     "GTK_DATA_PREFIX", "GTK_THEME", "GSETTINGS_SCHEMA_DIR", "GI_TYPELIB_PATH", "GIO_MODULE_DIR",
     "GTK_EXE_PREFIX", "GTK_PATH", "GTK_IM_MODULE_FILE", "GDK_PIXBUF_MODULE_FILE",
 ];

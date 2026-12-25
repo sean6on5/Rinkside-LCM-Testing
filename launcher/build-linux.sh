@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds RinkSide's Linux programs into target/linux:
+# Builds the launcher's Linux programs into target/linux (the package scripts name them):
 #   rinkside            the launcher, an AppImage
 #   rinkside-setup      the setup, an AppImage
 #   nhl-legacy-builder  the installer the launcher runs (no window)
@@ -27,9 +27,9 @@ cargo test --release --workspace -q
 mkdir -p target/linux
 # Each bundle step clears the AppImage folder: copy each out as it's made.
 (cd app && cargo tauri build --bundles appimage)
-cp target/release/bundle/appimage/RinkSide_*.AppImage target/linux/rinkside
+cp "target/release/bundle/appimage/Legacy Classic_"*.AppImage target/linux/rinkside
 (cd setup && cargo tauri build --bundles appimage)
-cp "target/release/bundle/appimage/RinkSide Setup_"*.AppImage target/linux/rinkside-setup
+cp "target/release/bundle/appimage/Legacy Classic Setup_"*.AppImage target/linux/rinkside-setup
 cp target/release/nhl-legacy-builder target/linux/nhl-legacy-builder
 chmod +x target/linux/*
 ls -l target/linux
