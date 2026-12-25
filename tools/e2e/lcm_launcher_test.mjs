@@ -112,6 +112,14 @@ const js = async (expr) => {
 const state = () => js(`return await window.__TAURI__.core.invoke("snapshot");`);
 const until = async (test, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { const s = await state(); if (await test(s)) return s; await sleep(250); } return null; };
 const shot = async (name) => { const { data } = await send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(at(`shot-${name}.png`), Buffer.from(data, "base64")); };
+// How the stand-in game says it was started; read once, so the next start's is a new one.
+const startedAs = async () => {
+  const f = path.join(ours, "started.txt");
+  for (let i = 0; i < 40 && !read(f); i++) await sleep(250);
+  const text = read(f) || "";
+  fs.rmSync(f, { force: true });
+  return text;
+};
 const running = () => {
   const o = spawnSync("tasklist", ["/FI", "IMAGENAME eq LegacyClassic.exe", "/FO", "CSV", "/NH"], { encoding: "utf8" });
   return Number(/"LegacyClassic\.exe","(\d+)"/.exec(o.stdout || "")?.[1] || 0);
@@ -235,9 +243,10 @@ try {
   await pad(A);
   await until((v) => v.big_screen === was);
   await js(`document.querySelector("#selFps button").focus();`);
-  await pad(A, DOWN, A);
-  s = await until((v) => v.fps_index === 1, 5000);
-  step("a drop-down is picked with the controller", !!s, `fps_index ${(await state()).fps_index}`);
+  const fps = (await state()).fps_index, next = fps ? fps - 1 : 1;
+  await pad(A, fps ? UP : DOWN, A);
+  s = await until((v) => v.fps_index === next, 5000);
+  step("a drop-down is picked with the controller", !!s, `${fps} to ${(await state()).fps_index}, wanted ${next}`);
   await pad(B);
   await sleep(500);
   step("B goes back to Play", (await js(`return document.querySelector("#tabs .on").dataset.page;`)) === "Play");
@@ -253,9 +262,9 @@ try {
     await new Promise((r) => setTimeout(r, 200)); delete document.hasFocus; await new Promise((r) => setTimeout(r, 400));`);
   step("a button held from the game does nothing here", (await js(`return document.querySelector("#tabs .on").dataset.page;`)) === "Play");
   await js(`window.rig.buttons[${RB}].pressed = false;`);
-  const started = read(path.join(ours, "started.txt")) || "";
-  step("the game isn't told of any server or account", !/^NHL_(MATCH_SERVER|ONLINE|ACCOUNT)/m.test(started), started.replaceAll("\n", " "));
-  step("its saves are in our own folder", started.includes(path.join(cfg, "saves", "local")));
+  const started = await startedAs();
+  step("the game isn't told of any server or account", started !== "" && !/^NHL_(MATCH_SERVER|ONLINE|ACCOUNT)/m.test(started), started.replaceAll("\n", " "));
+  step("its saves are in our own folder", started.includes(path.join(cfg, "saves", "local")), started.split("\n")[1]);
   step("the launcher has no connection to anywhere", net === "", net);
   await until((v) => !v.game_running);
 
@@ -276,7 +285,7 @@ try {
   await sleep(500);
   await pad(START);
   await until((v) => v.game_running);
-  step("Play runs the new build", (read(path.join(ours, "started.txt")) || "").startsWith("build=2"), (await state()).toast);
+  step("Play runs the new build", (await startedAs()).startsWith("build=2"), (await state()).toast);
   await shot("5-updated");
   await until((v) => !v.game_running);
   await close();

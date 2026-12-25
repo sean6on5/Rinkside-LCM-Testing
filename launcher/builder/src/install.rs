@@ -138,13 +138,13 @@ pub fn run(opts: &Options) -> Result<()> {
     if opts.out_dir.exists() && std::fs::read_dir(&opts.out_dir).map_or(true, |mut d| d.next().is_some()) {
         return Err(Error::new(Code::OutDirUnwritable, "Choose an empty folder for the Mac installation"));
     }
-    if opts.input_is_folder && is_inside(&game_dir, &opts.input) {
-        return Err(Error::new(Code::OutDirUnwritable, "the install destination is inside the input folder"));
-    }
     if opts.out_dir.join(&manifest.port_exe).is_file() && !opts.out_dir.join(brand::INSTALL_MARKER).is_file()
         && !opts.out_dir.join(".nhl-legacy-install.incomplete").is_file()
     {
         return Err(Error::new(Code::OutDirRinkSide, ""));
+    }
+    if opts.input_is_folder && is_inside(&game_dir, &opts.input) {
+        return Err(Error::new(Code::OutDirUnwritable, "the install destination is inside the input folder"));
     }
     std::fs::create_dir_all(&opts.out_dir).map_err(|_| Error::new(Code::OutDirUnwritable, opts.out_dir.display().to_string()))?;
     // Writability probe before committing to a multi-GB copy.
