@@ -194,7 +194,7 @@ if(NHLLEGACY_VULKAN_BACKEND)
     target_sources(nhllegacy PRIVATE offline/lcm/lcm_patched.gen.cpp)
     # Helmets/gloves: equipment composites read their own resolve, not the last player's.
     target_sources(nhllegacy PRIVATE shared/media/composite_readback.cpp)
-    # Title update 1's goalie gear (sets 85-88) and glove 84: colour zones the disc's tables lack.
+    # Goalie gear sets the disc's tables lack (title update 1's, unused old ones, mods') and glove 84: colour zones.
     target_sources(nhllegacy PRIVATE shared/media/title_update_gear.cpp)
     # Dev aid: hardware write watchpoints on guest memory (NHL_WATCH).
     target_sources(nhllegacy PRIVATE shared/diagnostics/dev_watch.cpp)

@@ -49,7 +49,8 @@ A mod's file wins over RinkSide's identity outright:
   Logged once: `[modern-team] Utah: built-in|the mod's logo and names, built-in|the roster's colours`.
 
 Title update 1's art is in its `patch.big`, which the game does not open: a mod brings it as loose files. The goalie
-sets it adds (85-88) and glove 84 get their colours from `shared/media/title_update_gear.cpp`.
+sets it adds (85-88) and glove 84 get their colours from `shared/media/title_update_gear.cpp`, as does any other
+goalie set the disc's tables lack. A mod's new goalie set needs three masks (`_0_tm`, `_1_tm`, `_2_tm`).
 
 ## Patches
 
